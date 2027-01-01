@@ -1,0 +1,33 @@
+# Output di compilazione
+bin/
+obj/
+/artifacts/
+/publish/
+
+# Risultati dei test e copertura
+TestResults/
+*.trx
+*.coverage
+coverage*.xml
+
+# NuGet
+*.nupkg
+*.snupkg
+
+# Log di MSBuild
+*.binlog
+
+# IDE e impostazioni personali
+.idea/
+.vs/
+.vscode/
+*.user
+*.suo
+*.DotSettings.user
+
+# File temporanei del progetto
+/temp/
+
+# File di sistema di Windows
+Thumbs.db
+Desktop.ini
