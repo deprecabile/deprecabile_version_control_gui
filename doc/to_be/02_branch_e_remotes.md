@@ -19,7 +19,7 @@ Consentire di gestire branch e sincronizzazione con i repository remoti con la s
 - **BR-30** — L'utente può rinominare un branch locale.
 - **BR-31** — L'utente può eliminare un branch locale, previa conferma, tranne quello corrente. Se contiene commit non uniti altrove, la conferma lo segnala.
 - **BR-32** — L'utente può eliminare un branch dal remoto, previa conferma che indica remoto e branch.
-- **BR-33** — In stato `HEAD` detached, al posto del nome del branch compare un avviso ben visibile con l'hash del commit corrente. **Pull** e **Push** sono disabilitati.
+- **BR-33** — In stato `HEAD` detached, al posto del nome del branch compare un avviso ben visibile con l'hash del commit corrente. **Pull**, **Push** e **Commit and Push...** sono disabilitati. Resta disponibile il commit locale secondo [WT-19](./03_working_tree_e_commit.md). L'eventuale pubblicazione diretta di un HEAD detached con destinazione esplicita è lasciata all'utente tramite Git CLI.
 
 ### 2.2 Fetch
 - **BR-12** — L'utente può eseguire il `git fetch` con un'azione dedicata, senza modificare il branch locale.
@@ -38,6 +38,7 @@ Consentire di gestire branch e sincronizzazione con i repository remoti con la s
 - **BR-06** — L'utente può eseguire il `git push` dei commit locali verso il remoto con un'azione rapida dedicata.
 - **BR-07** — Al termine del push, lo stato del repository viene riallineato.
 - **BR-17** — Prima del push, una finestra di anteprima mostra i commit in uscita, il remoto e il branch di destinazione. Il remoto proposto è quello collegato al branch; se ce ne sono altri, l'utente può sceglierne uno diverso.
+- **BR-37** — La conferma vale solo per il branch locale, la sua punta, il commit da pubblicare e la destinazione mostrati nell'anteprima. Se alla conferma il branch o la punta locale sono cambiati, l'applicativo interrompe l'invio, avvisa l'utente e richiede una nuova anteprima e conferma. Anche se la punta si sposta durante l'invio, non vengono pubblicati commit locali successivi a quello confermato. Vale per Push, Commit and Push, force push e push parziale.
 - **BR-18** — Se il branch non ha un upstream, l'anteprima lo segnala e propone di crearlo.
 - **BR-19** — Se il remoto rifiuta il push, l'utente riceve una spiegazione e nulla viene forzato in automatico.
 - **BR-20** — Il force push si esegue solo con un **pulsante distinto** da quello del push normale, accompagnato da un avviso e dall'elenco dei commit remoti noti che verrebbero rimossi.
@@ -49,9 +50,15 @@ Consentire di gestire branch e sincronizzazione con i repository remoti con la s
 - **BR-22** — Se è possibile un fast-forward, il branch corrente avanza senza merge commit; altrimenti il merge commit viene creato.
 
 ### 2.6 Modifiche locali non committate
-- **BR-23** — Cambio branch, merge, pull, cherry-pick e revert procedono se le modifiche locali non riguardano i file coinvolti. In caso contrario non cambia nulla e l'utente vede quali file bloccano l'operazione.
+- **BR-23** — Cambio branch, merge, pull, cherry-pick e revert preservano le modifiche locali estranee quando Git consente di procedere. Se i file a rischio o lo staging impediscono l'operazione, l'applicativo spiega il blocco, mostra i percorsi interessati e offre di mettere da parte le modifiche. Un rifiuto preliminare lascia invariati HEAD, indice e file locali. Nel pull restano gli aggiornamenti del fetch già concluso.
 - **BR-24** — Il rebase richiede che non ci siano modifiche locali ai file tracciati; se ce ne sono, l'utente viene avvisato e l'operazione non parte.
 - **BR-25** — L'applicativo non esegue mai uno stash automatico.
+
+#### Stash locale dei file selezionati
+
+- **BR-38** — Dal pannello Commit o in seguito a un blocco per modifiche locali, l'utente può scegliere **Stash selected changes...** e confermare l'elenco dei file da mettere da parte. Lo stash comprende solo quei file, incluse le loro modifiche in staging e fuori staging. Gli altri file e il loro staging restano invariati. L'utente può poi rilanciare l'operazione.
+- **BR-39** — Da **Stashes** l'utente ritrova lo stash anche dopo un riavvio, ne verifica i file e sceglie **Pop stash** per ripristinarli nel working tree e nell'indice locali, conservando anche lo staging parziale. Il ripristino riuscito rimuove soltanto la voce scelta. Creazione e ripristino non spostano il branch, non aggiungono commit alla sua storia e non contattano il remoto.
+- **BR-40** — In caso di annullamento, errore o conflitto lo stash resta disponibile. Durante un'operazione sospesa creazione e ripristino sono disabilitati. Se il ripristino rischia di sovrascrivere altre modifiche, l'applicativo si ferma e indica i file interessati. Se Git ha già applicato parte delle modifiche, l'utente vede lo stato effettivo e può intervenire manualmente.
 
 ### 2.7 Conflitti
 I conflitti generati da merge e pull si risolvono come descritto in [06_conflitti.md](./06_conflitti.md).

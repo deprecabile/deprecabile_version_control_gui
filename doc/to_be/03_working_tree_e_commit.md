@@ -42,7 +42,7 @@ Dal menu contestuale dei file selezionati:
 - **WT-12** — I file non selezionati restano come sono, compresi quelli messi in staging da un altro programma.
 - **WT-13** — Un file in staging solo in parte, ad esempio da terminale, è riconoscibile nell'elenco. Se viene selezionato, l'utente è avvisato che il commit ne includerà tutto il contenuto.
 - **WT-08** — Sotto l'elenco, l'utente può inserire il messaggio ed eseguire il commit tramite `git`.
-- **WT-19** — Sotto il messaggio ci sono due pulsanti, **Commit** e **Commit and Push...**. Sono disabilitati se il messaggio è vuoto o se nessun file è selezionato.
+- **WT-19** — Sotto il messaggio ci sono due pulsanti, **Commit** e **Commit and Push...**. Sono disabilitati se il messaggio è vuoto o se nessun file è selezionato. In stato `HEAD` detached **Commit** segue le regole ordinarie e aggiorna solo HEAD senza creare o spostare branch. **Commit and Push...** è disabilitato come previsto da [BR-33](./02_branch_e_remotes.md).
 - **WT-20** — **Commit and Push...** esegue il commit e poi apre l'anteprima del push (vedi [02_branch_e_remotes.md](./02_branch_e_remotes.md)). Se il commit fallisce, l'anteprima non si apre; se l'utente annulla l'anteprima, il commit resta locale.
 - **WT-27** — Un menu accanto al messaggio propone gli ultimi 10 messaggi di commit, da riutilizzare e modificare.
 - **WT-09** — Al termine del commit, l'elenco dei file nel working tree e il Git Log si aggiornano automaticamente.

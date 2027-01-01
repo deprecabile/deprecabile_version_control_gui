@@ -80,7 +80,7 @@ L'applicativo organizza l'esperienza utente attorno alle seguenti aree:
 | `Ctrl+T` | pull | ovunque |
 | `F5` | Refresh | ovunque |
 | `Ctrl+H` | cerca in tutti i file | ovunque |
-| `Ctrl+S` | salva | editor di testo e dei conflitti |
+| `Ctrl+S` | salva | editor di testo e, per i conflitti, solo quando il file è interamente risolto (CONF-10) |
 | `Ctrl+Z` | annulla l'ultima modifica | editor di testo e dei conflitti |
 | `Ctrl+Y` | ripristina la modifica annullata | editor di testo e dei conflitti |
 | `Ctrl+F` | cerca nel testo | editor di testo e diff |

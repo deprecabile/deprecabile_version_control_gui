@@ -24,10 +24,10 @@ Consentire di risolvere i conflitti di merge, rebase, cherry-pick e revert senza
 - **CONF-19** — I tre pannelli scorrono insieme e le differenze sono evidenziate.
 
 ### 2.3 Salvataggio della risoluzione
-- **CONF-10** — Un file può essere segnato come risolto solo quando non contiene più conflitti aperti.
+- **CONF-10** — Finché nel file resta almeno un conflitto aperto, le modifiche al risultato restano in memoria e il salvataggio e la marcatura come risolto sono disabilitati. Quando tutti i conflitti del file sono chiusi, l'utente può salvare il risultato e segnarlo come risolto, anche se altri file sono ancora in conflitto.
 - **CONF-11** — Il salvataggio conserva la codifica e i fine riga del file.
 - **CONF-12** — Se il file è cambiato su disco dopo l'apertura, l'applicativo avvisa l'utente e non lo sovrascrive senza conferma.
-- **CONF-13** — Chiudere l'editor con modifiche non salvate richiede conferma.
+- **CONF-13** — Chiudere la scheda o la finestra con modifiche non salvate richiede conferma. Per una risoluzione parziale l'utente può tornare all'editor o scartare il lavoro sul file. Alla riapertura di quel file si riparte dalle versioni nell'indice Git, senza recuperare le scelte parziali. L'operazione in sospeso e i file già segnati come risolti restano riconoscibili.
 
 ### 2.4 Conflitti non testuali
 - **CONF-14** — Per i file binari e per quelli modificati da una parte ed eliminati dall'altra, l'utente sceglie quale versione tenere, compresa l'eliminazione.

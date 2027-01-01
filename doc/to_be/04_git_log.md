@@ -32,7 +32,7 @@ Fornire una vista della cronologia molto simile al **Git Log di IntelliJ IDEA**,
 - **LOG-25** — I file sono disposti in un albero di cartelle, con il numero di file per ciascuna. L'albero si può espandere e comprimere per intero.
 - **LOG-26** — Con più commit selezionati, la UI mostra l'insieme dei file coinvolti e tutti i messaggi, uno dopo l'altro.
 - **LOG-27** — Un piccolo pulsante accanto al messaggio lo copia per intero negli appunti.
-- **LOG-04** — Per ciascun file coinvolto, l'utente può visualizzare la diff rispetto al commit precedente.
+- **LOG-04** — Per ciascun file, la diff confronta la versione immediatamente precedente al primo commit selezionato che lo modifica con quella risultante dall'ultimo commit selezionato che lo modifica. Conta l'ordine della storia, indipendentemente dall'ordine dei click. Con un solo commit si confrontano il suo genitore e il commit stesso. Come versione precedente a un merge si usa il primo genitore, per un commit radice il lato sinistro è vuoto. Se la selezione non è contigua, il confronto fra gli estremi include anche gli effetti dei commit intermedi.
 - **LOG-28** — Il doppio click su un file ne apre la diff in una scheda dell'area centrale della finestra, sopra il Log.
 
 ### 2.5 Menu contestuale dei commit
