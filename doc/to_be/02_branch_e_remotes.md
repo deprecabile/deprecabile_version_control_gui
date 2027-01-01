@@ -1,0 +1,64 @@
+# 02 — Branch e Remotes
+
+## 1. Obiettivo
+
+Consentire di gestire branch e sincronizzazione con i repository remoti con la stessa immediatezza della UX di **IntelliJ IDEA**, delegando tutte le operazioni a `git` CLI.
+
+---
+
+## 2. Funzionalità target
+
+### 2.1 Cambio branch
+- **BR-01** — L'utente vede sempre qual è il branch corrente.
+- **BR-02** — L'utente può passare a un altro branch.
+- **BR-03** — L'elenco dei branch è accessibile in modo diretto dalla UI (ispirato al widget/menu branch di IntelliJ).
+- **BR-26** — Il selettore ha un campo di ricerca che filtra i branch mentre si scrive.
+- **BR-27** — Il selettore mostra i branch in due gruppi separati, **Local** e **Remote**.
+- **BR-28** — Scegliendo un branch remoto senza un corrispondente locale, l'applicativo crea il branch locale collegato e vi passa.
+- **BR-29** — L'utente può creare un nuovo branch a partire da quello corrente e passarvi.
+- **BR-30** — L'utente può rinominare un branch locale.
+- **BR-31** — L'utente può eliminare un branch locale, previa conferma, tranne quello corrente. Se contiene commit non uniti altrove, la conferma lo segnala.
+- **BR-32** — L'utente può eliminare un branch dal remoto, previa conferma che indica remoto e branch.
+- **BR-33** — In stato `HEAD` detached, al posto del nome del branch compare un avviso ben visibile con l'hash del commit corrente. **Pull** e **Push** sono disabilitati.
+
+### 2.2 Fetch
+- **BR-12** — L'utente può eseguire il `git fetch` con un'azione dedicata, senza modificare il branch locale.
+- **BR-13** — L'applicativo contatta il remoto solo in seguito a un'azione dell'utente, mai in automatico.
+- **BR-35** — Con più remoti, il fetch li aggiorna tutti.
+
+### 2.3 Pull
+- **BR-04** — L'utente può eseguire il `git pull` sul branch corrente con un'azione rapida dedicata.
+- **BR-05** — Al termine del pull, la UI aggiorna automaticamente lo stato del repository (log, branch e working tree).
+- **BR-14** — Il pull avviene in due passi: `fetch`, che l'utente può annullare, e integrazione nel branch locale, che non si può interrompere.
+- **BR-15** — Se il branch locale non ha commit propri, l'integrazione è un fast-forward.
+- **BR-16** — Se branch locale e remoto sono divergenti, l'applicativo chiede all'utente se eseguire un merge o un rebase, oppure rinunciare. Non sceglie mai da solo.
+- **BR-34** — Se il branch non ha un upstream, il pull chiede quale branch remoto collegare e poi prosegue.
+
+### 2.4 Push
+- **BR-06** — L'utente può eseguire il `git push` dei commit locali verso il remoto con un'azione rapida dedicata.
+- **BR-07** — Al termine del push, lo stato del repository viene riallineato.
+- **BR-17** — Prima del push, una finestra di anteprima mostra i commit in uscita, il remoto e il branch di destinazione. Il remoto proposto è quello collegato al branch; se ce ne sono altri, l'utente può sceglierne uno diverso.
+- **BR-18** — Se il branch non ha un upstream, l'anteprima lo segnala e propone di crearlo.
+- **BR-19** — Se il remoto rifiuta il push, l'utente riceve una spiegazione e nulla viene forzato in automatico.
+- **BR-20** — Il force push si esegue solo con un **pulsante distinto** da quello del push normale, accompagnato da un avviso e dall'elenco dei commit remoti noti che verrebbero rimossi.
+- **BR-21** — Il force push ha effetto solo se il branch remoto è ancora nello stato mostrato nell'anteprima. Se nel frattempo è cambiato, viene rifiutato e i commit altrui non vengono cancellati.
+
+### 2.5 Merge
+- **BR-08** — L'utente può eseguire il `git merge` di un altro branch nel branch corrente direttamente dalla GUI.
+- **BR-09** — Al termine del merge, anche se fallito o in conflitto, lo stato del repository (working tree, log e branch) viene aggiornato.
+- **BR-22** — Se è possibile un fast-forward, il branch corrente avanza senza merge commit; altrimenti il merge commit viene creato.
+
+### 2.6 Modifiche locali non committate
+- **BR-23** — Cambio branch, merge, pull, cherry-pick e revert procedono se le modifiche locali non riguardano i file coinvolti. In caso contrario non cambia nulla e l'utente vede quali file bloccano l'operazione.
+- **BR-24** — Il rebase richiede che non ci siano modifiche locali ai file tracciati; se ce ne sono, l'utente viene avvisato e l'operazione non parte.
+- **BR-25** — L'applicativo non esegue mai uno stash automatico.
+
+### 2.7 Conflitti
+I conflitti generati da merge e pull si risolvono come descritto in [06_conflitti.md](./06_conflitti.md).
+
+### 2.8 Credenziali
+- **BR-10** — L'applicativo non chiede, non legge e non salva mai credenziali. L'autenticazione è delegata interamente agli strumenti configurati nel sistema, come Git Credential Manager e l'agente SSH.
+- **BR-11** — Se l'autenticazione non riesce, l'operazione termina con un errore chiaro e non resta in attesa di un input.
+
+### 2.9 Errori del remoto
+- **BR-36** — Per remoto irraggiungibile, accesso negato e repository inesistente, l'utente riceve un messaggio specifico e comprensibile, da cui può consultare l'output originale di `git`.

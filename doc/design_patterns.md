@@ -113,7 +113,22 @@ Ogni classe ha una sola ragione per cambiare. Nel percorso di un'operazione Git 
 
 ---
 
-## 10. Dipendenze esterne
+## 10. Colori e tema
+
+- Tutti i colori sono definiti in **un solo file** di risorse dell'app WPF. Nessun altro file, XAML o C#, contiene valori di colore, comprese le parti disegnate con AvalonEdit e la vista Markdown.
+- Il nome di un colore ne descrive **la funzione, non l'aspetto**.
+
+| Corretto | Sbagliato |
+|---|---|
+| `ButtonConfirmBackground` | `ButtonGreen` |
+| `DiffLineAddedBackground` | `LightGreen` |
+| `TextSecondary` | `Gray400` |
+
+- Due funzioni diverse hanno due nomi, anche se oggi il colore è lo stesso: potranno cambiare separatamente.
+
+---
+
+## 11. Dipendenze esterne
 
 Nel codice di produzione sono ammesse solo:
 

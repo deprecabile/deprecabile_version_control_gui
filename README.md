@@ -11,11 +11,12 @@ A lightweight, portable Git GUI client for Windows built with **WPF**, powered u
 - **Git CLI powered**: delegates all Git operations to the `git` executable in `PATH`.
 - **No credential handling**: the app never asks for or stores credentials. Authentication is left to the tools already configured on your system, such as Git Credential Manager and the SSH agent.
 - **Streamlined Git UX**:
+  - Start screen with recent repositories, open, and a lightweight clone wizard
   - Branch switching, `fetch`, `pull`, `push`, and `merge`
-  - Three-pane editor for resolving merge and rebase conflicts
+  - Three-pane editor for resolving merge, rebase, cherry-pick, and revert conflicts
   - Working tree view (modified, deleted, new, and untracked files), `git diff`, and commits
-  - Git log with commit inspection (all affected files), quick commit hash copy, and squash of selected commits with an editable message
-- **Repository browser**: dedicated view with a folder tree on the left, an editor for plain text files, and a read-only view of rendered Markdown files.
+  - Filterable Git log with commit graph and inspection (all affected files), plus commit actions: copy hash or message, squash, edit message, cherry-pick, revert, reset, new branch or tag, partial push, and compare with local
+- **Repository browser**: dedicated view with a folder tree on the left, an editor for plain text files, a read-only view of rendered Markdown files, and search across all files.
 
 ## Documentation
 

@@ -50,6 +50,7 @@ I test usano **MSTest** e si dividono in tre progetti, secondo ciò di cui hanno
 - ViewModel: comandi, proprietà, transizioni, reazione agli errori.
 - Flussi che combinano ViewModel e servizi, con `git` simulato.
 - **Test di architettura**: verifica le dipendenze tra i namespace descritte in [architettura.md](./architettura.md). Analizza i sorgenti, perché la reflection sulle firme non vede i tipi usati nei corpi dei metodi.
+- **Test sui colori**: verifica che nessun file dell'app, tranne quello del tema, contenga valori di colore.
 
 Gli output di `git` usati come esempio provengono da **esecuzioni reali**, non sono inventati. Accanto a ciascuno si annotano il comando e la versione di `git` che lo hanno prodotto.
 
@@ -67,11 +68,11 @@ Regole comuni a `GitTests` e `RemoteTests`:
 
 ### 3.3 Test sul remoto: branch `test/***`
 
-I test di fetch, pull, push, force push, merge e relativi conflitti formano la suite `RemoteTests` e usano come remoto **questo stesso repository**, su branch dedicati con prefisso `test/`. Ogni test crea sul remoto la situazione che gli serve e poi la verifica. I test che non riguardano il remoto, come quelli su stato, diff, log e commit, stanno in `GitTests` e usano un repository locale temporaneo.
+I test di clone, fetch, pull, push, force push, merge e relativi conflitti formano la suite `RemoteTests` e usano come remoto **questo stesso repository**, su branch dedicati con prefisso `test/`. Ogni test crea sul remoto la situazione che gli serve e poi la verifica. I test che non riguardano il remoto, come quelli su stato, diff, log e commit, stanno in `GitTests` e usano un repository locale temporaneo.
 
 - **Avvio esplicito**: il progetto `RemoteTests` non fa parte della solution, quindi `dotnet test` dalla radice non lo esegue. Parte solo indicandone il percorso. La pipeline ordinaria lo compila senza eseguirlo, perché non smetta di compilare senza che nessuno se ne accorga.
 - **Nomi**: `test/<id-esecuzione>/<scenario>`, ad esempio `test/a1b2c3/pull-diverged`. L'identificativo è diverso a ogni esecuzione, così due esecuzioni contemporanee non interferiscono.
-- **Protezione**: ogni clone di test viene creato da un unico componente, che vi installa un hook `pre-push`. L'hook rifiuta qualsiasi push, force push o eliminazione fuori da `test/`, sia quando parte dal codice di test sia quando parte dall'app. Come seconda barriera, su GitHub il branch `main` è protetto da force push ed eliminazione.
+- **Protezione**: la configurazione isolata dei test imposta `core.hooksPath` verso una cartella con un hook `pre-push`, che vale quindi per ogni repository usato nei test, compresi quelli clonati dall'app. L'hook rifiuta qualsiasi push, force push o eliminazione di branch e tag fuori da `test/`, sia quando parte dal codice di test sia quando parte dall'app. Come seconda barriera, su GitHub il branch `main` è protetto da force push ed eliminazione.
 - **Preparazione**: un secondo clone temporaneo simula l'altro sviluppatore che pubblica commit.
 - **Contenuto**: i branch partono da una cronologia minima creata dal test e non dipendono dai file del progetto.
 - **Pulizia**: ogni test elimina i propri branch, anche se fallisce. Quelli rimasti da esecuzioni interrotte si possono eliminare in qualsiasi momento: nessun branch `test/` contiene lavoro da conservare.
@@ -84,7 +85,7 @@ I test di fetch, pull, push, force push, merge e relativi conflitti formano la s
 Le pipeline non proteggono del tutto da questi errori: `GitTests` gira solo durante una release e `RemoteTests` mai. Vanno quindi lanciati sul PC:
 
 - **`GitTests`**, prima di integrare ogni modifica che riguarda argomenti, parsing, esecuzione di `git` o casi d'uso mutanti;
-- **`RemoteTests`**, prima di integrare ogni modifica a fetch, pull, push, merge, rebase o conflitti, e prima di creare una release.
+- **`RemoteTests`**, prima di integrare ogni modifica a clone, fetch, pull, push, merge, rebase o conflitti, e prima di creare una release.
 
 ```powershell
 dotnet test test/Deprecabile.GitGui.Tests
@@ -108,6 +109,7 @@ Ogni requisito verificabile di `doc/to_be/` ha un **ID stabile**, composto dal p
 | `04_git_log.md` | `LOG` |
 | `05_esplora_file_e_viewer.md` | `FILE` |
 | `06_conflitti.md` | `CONF` |
+| `07_schermata_iniziale_e_clone.md` | `HOME` |
 
 - Gli ID non si rinumerano e non si riutilizzano, nemmeno quando un requisito viene eliminato.
 - Il test dichiara il requisito con `[Requirement("LOG-04")]`, un attributo del progetto derivato da `TestCategoryBaseAttribute`. I test si possono quindi filtrare con `--filter TestCategory=LOG-04`.
@@ -127,7 +129,7 @@ Ogni requisito verificabile di `doc/to_be/` ha un **ID stabile**, composto dal p
 
 Casi limite da valutare per ogni requisito:
 
-- input vuoti, repository senza commit, `HEAD` detached;
+- input vuoti, repository senza commit, `HEAD` detached, repository con hash SHA-256;
 - spazi, accenti, caratteri speciali e `-` iniziale in nomi di file e branch;
 - contenuti non UTF-8 o binari;
 - errori di `git`, `git` assente o troppo vecchio, cartella che non è un repository;

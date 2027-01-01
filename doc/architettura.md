@@ -68,7 +68,7 @@ App WPF ──► Presentation ──► Application ──► Domain ◄── 
 
 - Costruzione degli argomenti per `git`.
 - Parsing dell'output in modelli tipizzati.
-- Casi d'uso (commit, checkout, fetch, pull, push, merge, rebase, squash, risoluzione dei conflitti).
+- Casi d'uso (clone, commit, checkout, fetch, pull, push, merge, rebase, cherry-pick, revert, reset, squash, modifica del messaggio, risoluzione dei conflitti).
 - Sessione e stato del repository (sezione 4).
 
 ### 2.4 Infrastructure
@@ -91,6 +91,8 @@ Contiene solo ciò che richiede WPF:
 
 Editor di testo, diff ed editor dei conflitti usano **AvalonEdit** (sezione 6). Per il Markdown, la libreria usa **Markdig** e produce un modello di documento immutabile; l'app si limita a convertirlo in elementi WPF. In questo modo la parte con logica resta testabile.
 
+I colori della sintassi predefiniti di AvalonEdit sono pensati per uno sfondo chiaro: vengono sostituiti con quelli del tema, secondo le regole in [design_patterns.md](./design_patterns.md).
+
 ### 2.7 Composizione
 
 Gli oggetti si collegano a mano, senza container. `Composition` espone una factory pubblica che costruisce la sessione di un repository e i suoi ViewModel. L'app le fornisce soltanto le implementazioni legate a WPF, quindi le classi interne della libreria possono restare `internal`.
@@ -109,6 +111,7 @@ Gli oggetti si collegano a mano, senza container. `Composition` espone una facto
 - Gli argomenti si passano come lista (`ProcessStartInfo.ArgumentList`), mai come stringa concatenata e mai attraverso una shell.
 - I percorsi seguono sempre `--`. I nomi di branch e revisioni sono preceduti da `--end-of-options` dove il comando lo supporta, così un nome che inizia con `-` non diventa un'opzione.
 - `stdout` e `stderr` si leggono contemporaneamente, per evitare blocchi quando uno dei due buffer si riempie.
+- Per le operazioni lunghe, come clone e fetch, `git` riceve `--progress` e il runner inoltra le righe di `stderr` man mano che arrivano.
 - Lo standard input è chiuso, salvo i comandi che lo usano esplicitamente.
 
 Ogni processo riceve un ambiente controllato:
@@ -124,6 +127,7 @@ I comandi che potrebbero aprire un editor ricevono il messaggio in modo esplicit
 
 ### 3.3 Output
 
+- Gli hash sono identificatori opachi: i repository possono usare SHA-1 (40 caratteri) o SHA-256 (64), quindi il codice non presuppone mai una lunghezza fissa.
 - Si usano formati pensati per le macchine: `--porcelain=v2`, `-z`, `--format=...`.
 - Le opzioni esplicite prevalgono sulla configurazione utente che altera l'output, ad esempio `--no-color` e `--no-ext-diff`. Lo stesso vale per la configurazione che cambia il comportamento, come `--ff` e `--no-autostash`.
 - Il runner restituisce `stdout` come **byte**. Metadati e percorsi si decodificano in UTF-8; il contenuto dei file, diff comprese, può avere altre codifiche e si decodifica separatamente.
@@ -140,10 +144,12 @@ Ne derivano due vincoli: nessun contratto o modello dell'app rappresenta una pas
 
 Ogni finestra lavora su **un solo repository** e possiede una propria `RepositorySession`, che comprende stato, esecuzione dei comandi e osservazione del disco. Un processo può avere più finestre; le sessioni non condividono stato mutabile.
 
+La sessione nasce quando si apre un repository. La schermata iniziale e il clone funzionano senza sessione: il clone usa lo stesso runner e, al termine, ne fa creare una per il nuovo repository.
+
 ### 4.1 Contenuto dello stato
 
 - La fonte di verità definitiva è **il repository su disco**. Lo stato in memoria ne è una proiezione.
-- Lo stato contiene solo dati del repository: branch corrente, branch, working tree, parte di log caricata, comando in esecuzione, merge o rebase in sospeso.
+- Lo stato contiene solo dati del repository: branch corrente, branch, working tree, parte di log caricata, comando in esecuzione, operazione in sospeso (merge, rebase, cherry-pick o revert).
 - È uno snapshot immutabile: ogni aggiornamento lo sostituisce per intero, quindi le viste non osservano mai uno stato parziale.
 - **La selezione non ne fa parte**: appartiene al ViewModel della vista in cui avviene. Dopo un aggiornamento, il ViewModel rimuove dalla selezione gli elementi che non esistono più, ad esempio i commit riscritti da uno squash.
 
@@ -152,7 +158,7 @@ Ogni finestra lavora su **un solo repository** e possiede una propria `Repositor
 Lo stato si rilegge da `git`:
 
 - al termine di ogni comando mutante, **anche se fallito**: un merge in conflitto, per esempio, modifica comunque il repository;
-- su richiesta dell'utente;
+- su richiesta dell'utente e quando torna sulla finestra;
 - quando viene rilevata una modifica esterna.
 
 Le notifiche del filesystem possono arrivare a raffica o andare perse. Valgono quindi solo come indizio: si raggruppano e provocano una rilettura, ma non aggiornano mai direttamente lo stato.
@@ -166,10 +172,13 @@ Le notifiche del filesystem possono arrivare a raffica o andare perse. Valgono q
 - **Cancellazione**: le letture si interrompono terminando il processo e i suoi figli. I comandi mutanti locali non si interrompono, per non lasciare il repository a metà. Le operazioni di rete si interrompono solo su richiesta esplicita, seguita da un riallineamento.
 - **Pull**: non usa `git pull`, ma `git fetch` seguito da un comando di integrazione separato. Solo il primo è annullabile, e tra i due l'app può chiedere all'utente come procedere. L'intera sequenza conta come un solo comando mutante.
 - **Force push**: usa `--force-with-lease=<ref>:<hash>` con l'hash remoto mostrato nell'anteprima, mai `--force` né la forma senza hash, che un `fetch` eseguito nel frattempo renderebbe inefficace.
+- **Clone**: se viene annullato, il processo è terminato bruscamente e `git` può non ripulire la destinazione. Lo fa l'app, che elimina solo ciò che ha creato quel tentativo e mai una cartella preesistente.
 - **Commit**: usa `git commit --only` con l'elenco dei file selezionati, passato tramite standard input per non superare il limite di lunghezza della riga di comando di Windows. Ciò che è in staging ma non selezionato resta intatto. I file untracked vengono prima aggiunti all'indice; per un file rinominato si passano entrambi i percorsi. Il completamento di un merge fa eccezione e usa un commit dell'intero indice, perché `git` non ammette commit parziali in quel caso.
-- **Squash**: non usa `rebase`. I commit selezionati sono contigui, quindi il contenuto del risultato è quello del più recente tra loro. L'app lo crea con `git commit-tree`, ricrea allo stesso modo i commit successivi con contenuto e metadati originali e sposta il branch con `git update-ref`, indicando anche l'hash di partenza atteso. Fino a quell'ultimo passo il branch non cambia, quindi un errore non lascia il repository a metà. I vecchi commit restano recuperabili dal reflog. Le eventuali firme GPG o SSH dei commit ricreati vanno perse.
+- **Squash e modifica del messaggio**: condividono lo stesso meccanismo e non usano `rebase`. I commit selezionati sono contigui, quindi il contenuto del risultato è quello del più recente tra loro; cambiare un messaggio è il caso con un solo commit. L'app crea il nuovo commit con `git commit-tree`, ricrea allo stesso modo i commit successivi con contenuto e metadati originali e sposta il branch con `git update-ref`, indicando anche l'hash di partenza atteso. Fino a quell'ultimo passo il branch non cambia, quindi un errore non lascia il repository a metà. I vecchi commit restano recuperabili dal reflog. Le eventuali firme GPG o SSH dei commit ricreati vanno perse.
+- **Push parziale**: usa `git push <remoto> <hash>:refs/heads/<branch>`, senza spostare il branch locale.
+- **Ricerca nei file**: usa `git grep --untracked`, che rispetta `.gitignore`. Il codice di uscita 1 significa "nessun risultato" e non è un errore. Come le altre letture, si annulla quando ne parte una nuova.
 - **Lock esterni**: se un altro programma detiene `index.lock`, l'app mostra l'errore e non elimina mai il file.
-- **Grandi volumi**: il log si carica a pagine e le liste sono virtualizzate. Diff e file oltre una soglia non si caricano per intero.
+- **Grandi volumi**: il log si carica a pagine e le liste sono virtualizzate. File e diff oltre una soglia configurabile si caricano solo su conferma dell'utente.
 
 ---
 
@@ -205,10 +214,12 @@ Il comportamento è definito in [to_be/06_conflitti.md](./to_be/06_conflitti.md)
 
 ## 8. Configurazione
 
-- Le preferenze si trovano in `%APPDATA%\DeprecabileVersionControlGui\settings.json`. L'app non scrive nella propria cartella né nel Registro di Windows.
-- Il formato è JSON, gestito con `System.Text.Json`.
+- Le preferenze si trovano in `%APPDATA%\DeprecabileVersionControlGui\settings.json`, pensato per essere modificato anche a mano. L'app non scrive nella propria cartella né nel Registro di Windows.
+- I repository recenti stanno nella stessa cartella, in un file distinto, `recent.json`: sono dati che l'app aggiorna a ogni apertura, non preferenze. Così `settings.json` viene riscritto solo quando l'utente cambia qualcosa nei Settings.
+- Il formato è JSON, gestito con `System.Text.Json`. In lettura sono ammessi commenti e virgole finali; i commenti non vengono conservati quando l'app riscrive il file.
+- L'app scrive i percorsi con `/` (`C:/dev`), perché in JSON ogni `\` andrebbe raddoppiato. In lettura accetta entrambe le forme.
 - La scrittura avviene su un file temporaneo che poi sostituisce l'originale, così un'interruzione non lo danneggia.
-- Se il file è illeggibile, l'app parte con i valori predefiniti, conserva una copia del file e avvisa l'utente.
+- Se il file è illeggibile, l'app parte con i valori predefiniti, conserva una copia del file e avvisa l'utente. Un singolo valore non valido viene sostituito con quello predefinito senza scartare gli altri.
 - Le finestre dello stesso processo condividono un solo componente di configurazione. Tra processi diversi prevale l'ultima scrittura.
 
 ---
