@@ -1,4 +1,4 @@
-# 28 — Force push vincolato all’anteprima
+# 34 — Force push vincolato all’anteprima
 
 Pubblicare una riscrittura solo dopo aver mostrato cosa andrà perso e solo se il remoto è ancora quello visto.
 
@@ -13,10 +13,10 @@ Pubblicare una riscrittura solo dopo aver mostrato cosa andrà perso e solo se i
 
 ## Prove di accettazione
 
-- Un secondo clone pubblica dopo l’anteprima. Aggiornare anche il tracking locale e provare la vecchia decisione. L’invio deve fallire e conservare il commit altrui. Provare anche il successo con hash invariato.
+- In `GitTests`, con repository bare locale, un secondo clone pubblica dopo l’anteprima. Aggiornare anche il tracking locale e provare la vecchia decisione. L’invio deve fallire e conservare il commit altrui. Provare anche il successo con hash invariato.
 - A remoto invariato spostare il branch locale dopo l’anteprima. Il lease remoto sarebbe valido, ma la vecchia conferma deve essere respinta prima dell’invio.
 - Eseguire anche gli scenari di `RemoteTests` a mano secondo le [regole di isolamento](../metodologia_tdd.md).
 
 **Prova sul pacchetto estratto** — Sul solo branch di test verificare pulsanti separati, elenco delle perdite, annullamento e rifiuto in caso di concorrenza.
 
-Applicare la [chiusura obbligatoria](./indice_roadmap.md#chiusura-obbligatoria) e aggiornare la riga 28 dell’indice nello stesso cambiamento.
+Applicare la [chiusura obbligatoria](./indice_roadmap.md#chiusura-obbligatoria) e aggiornare la riga 34 dell’indice nello stesso cambiamento.

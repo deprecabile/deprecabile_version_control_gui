@@ -15,16 +15,16 @@ Consentire di gestire branch e sincronizzazione con i repository remoti con la s
 - **BR-26** — Il selettore ha un campo di ricerca che filtra i branch mentre si scrive.
 - **BR-27** — Il selettore mostra i branch in due gruppi separati, **Local** e **Remote**.
 - **BR-28** — Scegliendo un branch remoto senza un corrispondente locale, l'applicativo crea il branch locale collegato e vi passa.
-- **BR-29** — L'utente può creare un nuovo branch a partire da quello corrente e passarvi.
+- **BR-29** — L'utente può creare un nuovo branch a partire da quello corrente, o dal commit corrente in stato `HEAD` detached, e passarvi.
 - **BR-30** — L'utente può rinominare un branch locale.
 - **BR-31** — L'utente può eliminare un branch locale, previa conferma, tranne quello corrente. Se contiene commit non uniti altrove, la conferma lo segnala.
 - **BR-32** — L'utente può eliminare un branch dal remoto, previa conferma che indica remoto e branch.
-- **BR-33** — In stato `HEAD` detached, al posto del nome del branch compare un avviso ben visibile con l'hash del commit corrente. **Pull**, **Push** e **Commit and Push...** sono disabilitati. Resta disponibile il commit locale secondo [WT-19](./03_working_tree_e_commit.md). L'eventuale pubblicazione diretta di un HEAD detached con destinazione esplicita è lasciata all'utente tramite Git CLI.
+- **BR-33** — In stato `HEAD` detached, al posto del nome del branch compare un avviso ben visibile con l'hash del commit corrente. Le azioni che agiscono sul branch corrente sono disabilitate e l'utente può vederne il motivo: **Pull**, **Push**, **Commit and Push...**, **Push all up to here**, merge, **Cherry-pick**, **Revert**, **Reset to here**, **Squash** ed **Edit commit message**. Restano disponibili il commit locale secondo [WT-19](./03_working_tree_e_commit.md), il fetch, il cambio di branch e la creazione di branch e tag. Se `HEAD` è detached per un'operazione in sospeso, come un rebase, valgono le regole di [06_conflitti.md](./06_conflitti.md) e l'operazione si può completare o annullare. L'eventuale pubblicazione diretta di un HEAD detached con destinazione esplicita è lasciata all'utente tramite Git CLI.
 
 ### 2.2 Fetch
 - **BR-12** — L'utente può eseguire il `git fetch` con un'azione dedicata, senza modificare il branch locale.
 - **BR-13** — L'applicativo contatta il remoto solo in seguito a un'azione dell'utente, mai in automatico.
-- **BR-35** — Con più remoti, il fetch li aggiorna tutti.
+- **BR-35** — Con più remoti, il fetch li aggiorna tutti, tranne quelli SSH (BR-41).
 
 ### 2.3 Pull
 - **BR-04** — L'utente può eseguire il `git pull` sul branch corrente con un'azione rapida dedicata.
@@ -64,8 +64,15 @@ Consentire di gestire branch e sincronizzazione con i repository remoti con la s
 I conflitti generati da merge e pull si risolvono come descritto in [06_conflitti.md](./06_conflitti.md).
 
 ### 2.8 Credenziali
-- **BR-10** — L'applicativo non chiede, non legge e non salva mai credenziali. L'autenticazione è delegata interamente agli strumenti configurati nel sistema, come Git Credential Manager e l'agente SSH.
-- **BR-11** — Se l'autenticazione non riesce, l'operazione termina con un errore chiaro e non resta in attesa di un input.
+- **BR-10** — L'applicativo non chiede, non legge e non salva mai credenziali. L'autenticazione è delegata interamente agli strumenti configurati nel sistema, come Git Credential Manager.
+- **BR-11** — Se l'autenticazione non riesce, l'operazione termina con un errore chiaro e non resta in attesa di un input. La finestra di accesso aperta da Git Credential Manager è ammessa: appartiene a quello strumento e l'utente può annullare l'operazione.
+- **BR-41** — I remoti SSH non sono supportati. Un'operazione di rete verso un remoto SSH non parte e l'utente ne vede il motivo. Consultazione e operazioni locali restano disponibili. Con più remoti, il fetch aggiorna gli altri e segnala quelli SSH non aggiornati.
 
 ### 2.9 Errori del remoto
 - **BR-36** — Per remoto irraggiungibile, accesso negato e repository inesistente, l'utente riceve un messaggio specifico e comprensibile, da cui può consultare l'output originale di `git`.
+
+---
+
+## 3. Fuori dal perimetro
+
+- Remoti SSH: esclusi dalla prima release, sono una possibile evoluzione futura. Si usano i remoti HTTPS.

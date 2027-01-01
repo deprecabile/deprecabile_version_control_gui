@@ -36,11 +36,11 @@ I test usano **MSTest** e si dividono in tre progetti, secondo ciò di cui hanno
 | | `Deprecabile.GitGui.Tests` | `Deprecabile.GitGui.GitTests` | `Deprecabile.GitGui.RemoteTests` |
 |---|---|---|---|
 | Usa `git` reale | no | sì | sì |
-| Usa la rete | no | no | sì |
+| Usa la rete | no | no, i remoti sono repository bare locali | sì |
 | Usa il disco | solo per leggere sorgenti e specifiche nei test di struttura | cartelle temporanee | cartelle temporanee |
 | `dotnet test` sulla solution | sì | sì | **no** |
-| Pipeline ordinaria | sì | no | no |
-| Pipeline di release | sì | sì, in un job separato | no |
+| Pipeline ordinaria | sì | sì, anche con `git` 2.40 | no, solo compilazione |
+| Pipeline di release | sì | sì, anche con `git` 2.40 | no |
 | Avvio | a ogni ciclo | quando serve (sezione 3.4) | **solo esplicito, a mano** (sezione 3.4) |
 
 ### 3.1 Test senza `git`
@@ -58,6 +58,9 @@ Gli output di `git` usati come esempio provengono da **esecuzioni reali**, non s
 
 - **Integrazione**: ogni comando usato dall'app ha almeno un test, in `GitTests` o in `RemoteTests`, che lo esegue davvero e ne interpreta l'output. È ciò che garantisce che gli esempi della prima suite siano ancora validi.
 - **Accettazione**: i flussi principali di `doc/to_be/`, dal ViewModel al repository su disco. Pochi scenari per requisito; i casi limite restano nella prima suite.
+- **Remoto locale**: fetch, pull, push, force push, push parziale, tag ed eliminazione di branch remoti si provano in `GitTests` contro un **repository bare** in una cartella temporanea. Un secondo clone locale simula l'altro sviluppatore che pubblica commit. Anche clone, avanzamento e annullamento si provano così.
+- **Operazioni locali**: merge, rebase, cherry-pick, revert, reset, stash, riscrittura della cronologia e conflitti stanno solo in `GitTests`. Non richiedono mai `RemoteTests`.
+- **Configurazione avversa**: ogni comando si prova anche con una configurazione personale che imposta i valori contrastati dalla [tabella delle opzioni forzate](./roadmap/03_git_startup.md#opzioni-forzate).
 
 Regole comuni a `GitTests` e `RemoteTests`:
 
@@ -68,10 +71,16 @@ Regole comuni a `GitTests` e `RemoteTests`:
 
 ### 3.3 Test sul remoto: branch `test/***`
 
-I test di clone, fetch, pull, push, force push, merge e relativi conflitti formano la suite `RemoteTests` e usano come remoto **questo stesso repository**, su branch dedicati con prefisso `test/`. Ogni test crea sul remoto la situazione che gli serve e poi la verifica. I test che non riguardano il remoto, come quelli su stato, diff, log e commit, stanno in `GitTests` e usano un repository locale temporaneo.
+`RemoteTests` contiene **pochi test**, solo su ciò che un repository bare locale non può riprodurre:
+
+- **clone HTTPS** da GitHub;
+- **autenticazione** tramite Git Credential Manager e riconoscimento di accesso negato e repository inesistente;
+- **rifiuti del server**: un push non fast-forward respinto da GitHub.
+
+Usa come remoto **questo stesso repository**, su branch dedicati con prefisso `test/`. Ogni test crea sul remoto la situazione che gli serve e poi la verifica. Tutto il resto sta in `GitTests` (sezione 3.2).
 
 - **Avvio esplicito**: il progetto `RemoteTests` non fa parte della solution, quindi `dotnet test` dalla radice non lo esegue. Parte solo indicandone il percorso. La pipeline ordinaria lo compila senza eseguirlo, perché non smetta di compilare senza che nessuno se ne accorga.
-- **Nomi**: `test/<id-esecuzione>/<scenario>`, ad esempio `test/a1b2c3/pull-diverged`. L'identificativo è diverso a ogni esecuzione, così due esecuzioni contemporanee non interferiscono.
+- **Nomi**: `test/<id-esecuzione>/<scenario>`, ad esempio `test/a1b2c3/push-rejected`. L'identificativo è diverso a ogni esecuzione, così due esecuzioni contemporanee non interferiscono.
 - **Protezione**: la configurazione isolata dei test imposta `core.hooksPath` verso una cartella con un hook `pre-push`, che vale quindi per ogni repository usato nei test, compresi quelli clonati dall'app. L'hook rifiuta qualsiasi push, force push o eliminazione di branch e tag fuori da `test/`, sia quando parte dal codice di test sia quando parte dall'app. Come seconda barriera, su GitHub il branch `main` è protetto da force push ed eliminazione.
 - **Preparazione**: un secondo clone temporaneo simula l'altro sviluppatore che pubblica commit.
 - **Contenuto**: i branch partono da una cronologia minima creata dal test e non dipendono dai file del progetto.
@@ -82,17 +91,17 @@ I test di clone, fetch, pull, push, force push, merge e relativi conflitti forma
 
 ### 3.4 Quando eseguire i test con `git` reale
 
-Le pipeline non proteggono del tutto da questi errori: `GitTests` gira solo durante una release e `RemoteTests` mai. Vanno quindi lanciati sul PC:
+`GitTests` gira su ogni PR, `RemoteTests` in nessuna pipeline. Sul PC vanno lanciati:
 
-- **`GitTests`**, prima di integrare ogni modifica che riguarda argomenti, parsing, esecuzione di `git` o casi d'uso mutanti;
-- **`RemoteTests`**, prima di integrare ogni modifica a clone, fetch, pull, push, merge, rebase o conflitti, e prima di creare una release.
+- **`GitTests`**, prima di aprire la PR per ogni modifica che riguarda argomenti, parsing, esecuzione di `git` o casi d'uso mutanti;
+- **`RemoteTests`**, prima di integrare ogni modifica al clone, ai comandi di rete, all'autenticazione o all'interpretazione degli errori del remoto, e prima di creare una release. Una modifica a operazioni solo locali non li richiede.
 
 ```powershell
-dotnet test test/Deprecabile.GitGui.Tests
-dotnet test test/Deprecabile.GitGui.GitTests
+dotnet test --project test/Deprecabile.GitGui.Tests
+dotnet test --project test/Deprecabile.GitGui.GitTests
 
 # Scrive sui branch test/*** del remoto: solo quando serve
-dotnet test test/Deprecabile.GitGui.RemoteTests
+dotnet test --project test/Deprecabile.GitGui.RemoteTests
 ```
 
 ---

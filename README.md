@@ -9,7 +9,7 @@ A lightweight, portable Git GUI client for Windows built with **WPF**, powered u
 - **Fast and lightweight**: quick startup and low memory footprint compared to running a full IDE just for Git operations.
 - **Portable Windows release**: self-contained distribution with no installer required.
 - **Git CLI powered**: delegates all Git operations to the `git` executable in `PATH`.
-- **No credential handling**: the app never asks for or stores credentials. Authentication is left to the tools already configured on your system, such as Git Credential Manager and the SSH agent.
+- **No credential handling**: the app never asks for or stores credentials. Authentication is left to the tools already configured on your system, such as Git Credential Manager. SSH remotes are not supported in the first release.
 - **Streamlined Git UX**:
   - Start screen with recent repositories, open, and a lightweight clone wizard
   - Branch switching, `fetch`, `pull`, `push`, and `merge`

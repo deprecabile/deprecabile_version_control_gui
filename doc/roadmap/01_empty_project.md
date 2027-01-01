@@ -22,7 +22,8 @@ Riprendere il flusso di VerbaFabula in uno script autonomo. Risolvere i percorsi
 | Comando da PowerShell | Risultato |
 |---|---|
 | `.\build_release.ps1 --testOnly` | Build Release, compilazione separata di RemoteTests e suite Tests senza Git. Nessun pacchetto. |
-| `.\build_release.ps1` | Come sopra, poi GitTests, pubblicazione, ZIP, verifica e installazione locale. |
+| `.\build_release.ps1 --gitTestOnly` | Build Release e suite GitTests con il Git trovato nel PATH. Nessun pacchetto. |
+| `.\build_release.ps1` | Come `--testOnly`, poi GitTests, pubblicazione, ZIP, verifica e installazione locale. |
 | `.\build_release.ps1 --skipZip` | Stessi controlli sulla cartella, senza produrre l’archivio. Non basta per chiudere una tappa. |
 
 1. **Compilazione**. Usare `global.json`, MSTest e Microsoft.Testing.Platform coerenti in locale e CI. Salvare i TRX, fallire se una suite prevista non esegue test. Nessuna invocazione implicita di RemoteTests. Pacchetto locale DEV. Se è impostata `GITGUI_RELEASE_VERSION`, validare `X.Y.Z`, rilevare HEAD e controllare sull’EXE versione file `X.Y.Z.0` e versione prodotto `X.Y.Z+<commit>`.
@@ -33,6 +34,7 @@ Riprendere il flusso di VerbaFabula in uno script autonomo. Risolvere i percorsi
 
 ## Prove di accettazione
 
+- Misurare avvio e memoria della finestra vuota con il metodo di [architettura §1](../architettura.md) e registrare i valori nella prova di chiusura. Devono già rientrare nelle soglie della schermata iniziale. Una soglia irraggiungibile si corregge qui, prima di costruirvi sopra.
 - Da checkout pulito devono compilare anche i test fuori solution. Verificare che un ID inventato e un riferimento WPF nella libreria siano respinti. La suite locale deve trovare ed eseguire test reali.
 - Pubblicare due volte, confrontare gli elenchi di file e verificare che lo ZIP contenga esattamente il contenuto distribuibile. Una pubblicazione fallita deve restituire errore senza presentare un vecchio pacchetto come nuovo.
 - Provare il controllo in repository temporanei normali e worktree collegati. Deve accettare un checkout pulito anche con stash salvati, rifiutare modifiche e operazioni sospese, incluso un rebase fermo con status vuoto, e tornare verde dopo completamento o abort.

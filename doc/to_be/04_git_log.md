@@ -32,7 +32,7 @@ Fornire una vista della cronologia molto simile al **Git Log di IntelliJ IDEA**,
 - **LOG-25** — I file sono disposti in un albero di cartelle, con il numero di file per ciascuna. L'albero si può espandere e comprimere per intero.
 - **LOG-26** — Con più commit selezionati, la UI mostra l'insieme dei file coinvolti e tutti i messaggi, uno dopo l'altro.
 - **LOG-27** — Un piccolo pulsante accanto al messaggio lo copia per intero negli appunti.
-- **LOG-04** — Per ciascun file, la diff confronta la versione immediatamente precedente al primo commit selezionato che lo modifica con quella risultante dall'ultimo commit selezionato che lo modifica. Conta l'ordine della storia, indipendentemente dall'ordine dei click. Con un solo commit si confrontano il suo genitore e il commit stesso. Come versione precedente a un merge si usa il primo genitore, per un commit radice il lato sinistro è vuoto. Se la selezione non è contigua, il confronto fra gli estremi include anche gli effetti dei commit intermedi.
+- **LOG-04** — Per ciascun file, la diff confronta la versione immediatamente precedente al primo commit selezionato che lo modifica con quella risultante dall'ultimo commit selezionato che lo modifica. Conta l'ordine della storia, indipendentemente dall'ordine dei click. Con un solo commit si confrontano il suo genitore e il commit stesso. Come versione precedente a un merge si usa il primo genitore, per un commit radice il lato sinistro è vuoto. Se la selezione non è contigua, il confronto fra gli estremi include anche gli effetti dei commit intermedi. Se i commit selezionati che modificano il file si trovano su rami paralleli, cioè non sono tutti in un'unica linea di discendenza, non esistono un primo e un ultimo: per quel file la diff combinata non è disponibile e l'utente ne vede il motivo.
 - **LOG-28** — Il doppio click su un file ne apre la diff in una scheda dell'area centrale della finestra, sopra il Log.
 
 ### 2.5 Menu contestuale dei commit
@@ -44,7 +44,7 @@ Fornire una vista della cronologia molto simile al **Git Log di IntelliJ IDEA**,
 - **LOG-31** — **New branch from here** crea un branch dal commit scelto, con il nome indicato dall'utente, che può anche decidere di passarvi subito.
 - **LOG-32** — **New tag** crea un tag sul commit scelto, con nome e messaggio facoltativo.
 - **LOG-43** — L'utente può pubblicare un tag sul remoto con un'azione esplicita.
-- **LOG-33** — **Compare with local** elenca, in una scheda dell'area centrale, i file che differiscono tra il commit scelto e i file locali attuali, e permette di aprirne la diff.
+- **LOG-33** — **Compare with local** elenca, in una scheda dell'area centrale, i file che differiscono tra il commit scelto e i file locali attuali, e permette di aprirne la diff. I file untracked sono compresi, quelli ignorati da Git no. Un file untracked presente nel commit scelto si confronta con il suo contenuto su disco.
 
 #### Push parziale
 - **LOG-34** — **Push all up to here** pubblica i commit del branch corrente fino a quello scelto, compreso. I successivi restano solo locali.
@@ -61,12 +61,12 @@ Fornire una vista della cronologia molto simile al **Git Log di IntelliJ IDEA**,
 
 ### 2.6 Riscrittura della cronologia: Squash ed Edit commit message
 - **LOG-06** — L'utente può selezionare più commit nel Git Log e avviare lo squash dal menu contestuale, con la voce **Squash**.
-- **LOG-08** — Lo squash è disponibile solo se i commit selezionati sono almeno due, contigui, appartenenti al branch corrente e nessuno di essi è un merge commit.
+- **LOG-08** — Lo squash è disponibile solo se i commit selezionati sono almeno due, contigui, appartenenti al branch corrente e nessuno di essi è un merge commit. Lo squash è **disabilitato** anche quando da metà della selezione parte un ramo poi unito al branch corrente, cioè quando un commit non selezionato della sua storia ha come genitore un commit selezionato diverso dal più recente. In questo caso l'utente vede il motivo.
 - **LOG-41** — **Edit commit message** permette di cambiare il messaggio di un singolo commit del branch corrente, anche se non è l'ultimo.
 - **LOG-12** — Prima di eseguire l'operazione, una finestra mostra il messaggio modificabile. Per lo squash è precompilato con i messaggi originali, dal più vecchio al più recente; altrimenti con il messaggio attuale.
 - **LOG-13** — La finestra ha i pulsanti **OK**, che esegue l'operazione, e **Cancel**, che la chiude senza modificare nulla. Con un messaggio vuoto **OK** è disabilitato.
 - **LOG-14** — Se almeno uno dei commit selezionati risulta già pubblicato su un remoto, in base all'ultimo fetch, la stessa finestra mostra un avviso: per pubblicare il risultato servirà un force push. L'avviso non impedisce di procedere.
-- **LOG-09** — Il nuovo commit prende il posto di quelli selezionati. I commit successivi, merge compresi, conservano contenuto, autore, data e messaggio; cambiano solo i loro hash.
+- **LOG-09** — Il nuovo commit prende il posto di quelli selezionati. I commit successivi, merge compresi, conservano contenuto, autore, data e messaggio; cambiano solo i loro hash. Durante la riscrittura l'utente vede l'avanzamento.
 - **LOG-44** — Il commit risultante da uno squash ha come autore l'utente configurato in Git e la data attuale. **Edit commit message** conserva invece autore e data originali.
 - **LOG-10** — L'operazione non modifica i file locali né lo staging e non genera conflitti, quindi è disponibile anche con modifiche non committate.
 - **LOG-11** — L'operazione riscrive solo il branch corrente. Gli altri branch e i tag restano sui commit originali.

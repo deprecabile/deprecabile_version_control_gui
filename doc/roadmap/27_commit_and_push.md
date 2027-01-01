@@ -14,10 +14,9 @@ Passare direttamente da un commit riuscito alla decisione di pubblicarlo.
 
 ## Prove di accettazione
 
-- Provare messaggio vuoto, selezione vuota, hook di commit che fallisce, annullamento dell’anteprima, rifiuto e successo. Confrontare HEAD locale e remoto e contare i nuovi commit.
+- Provare messaggio vuoto, selezione vuota, hook di commit che fallisce, annullamento dell’anteprima, rifiuto e successo. Confrontare HEAD locale e quello di un repository bare locale e contare i nuovi commit.
 - Creare un altro commit dal terminale mentre l’anteprima è aperta. Verificare BR-37 e chiedere una nuova conferma senza ripetere il commit iniziale.
 - Con HEAD detached, messaggio e selezione validi, verificare che il comando composto non produca commit, anteprima o traffico di rete. Provare il solo commit locale e controllare il nuovo hash. Tornare su un branch e verificare la disponibilità del comando con una nuova modifica selezionata.
-- Eseguire anche gli scenari di `RemoteTests` a mano secondo le [regole di isolamento](../metodologia_tdd.md).
 
 **Prova sul pacchetto estratto** — Creare un commit di prova e annullare l’anteprima. Verificare il commit nel Log e ritrovarlo tra quelli in uscita.
 

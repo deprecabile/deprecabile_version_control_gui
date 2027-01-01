@@ -31,14 +31,14 @@ Dal menu contestuale dei file selezionati:
 ### 2.2 Visualizzazione Diff (`git diff`)
 - **WT-05** — Con il doppio click su un file dell'elenco, l'utente può visualizzarne la diff generata tramite `git`.
 - **WT-06** — La diff evidenzia chiaramente righe aggiunte, rimosse e contesto.
-- **WT-15** — La diff è sempre affiancata (*side-by-side*): versione precedente a sinistra, nuova a destra, con le righe corrispondenti allineate. Per un file nuovo o cancellato, il lato mancante è vuoto. Vale per tutte le diff dell'applicativo, comprese quelle del Git Log.
+- **WT-15** — La diff è sempre affiancata (*side-by-side*): versione precedente a sinistra, nuova a destra, con le righe corrispondenti allineate. Per un file nuovo o cancellato, il lato mancante è vuoto. Una differenza dovuta solo alla conversione dei fine riga configurata in Git non compare. Vale per tutte le diff dell'applicativo, comprese quelle del Git Log.
 - **WT-16** — La diff si apre in una scheda dell'area centrale e mostra i numeri di riga e l'origine delle due versioni (hash del commit o file locale).
 - **WT-17** — Dalla diff l'utente vede il numero di differenze, può spostarsi alla precedente o alla successiva e passare al file precedente o successivo dello stesso elenco.
 - **WT-25** — Per i file binari, al posto della diff compaiono tipo e dimensione delle due versioni.
 
 ### 2.3 Creazione Commit
 - **WT-07** — L'utente sceglie i file da includere nel commit con una checkbox accanto a ciascun file. Una checkbox sul gruppo li seleziona tutti.
-- **WT-11** — Il commit contiene solo i file selezionati. Un file untracked selezionato viene aggiunto a Git con lo stesso commit.
+- **WT-11** — Il commit contiene solo i file selezionati. Un file untracked selezionato viene aggiunto a Git con lo stesso commit. Se il commit non riesce, quel file torna untracked e il suo contenuto su disco non cambia.
 - **WT-12** — I file non selezionati restano come sono, compresi quelli messi in staging da un altro programma.
 - **WT-13** — Un file in staging solo in parte, ad esempio da terminale, è riconoscibile nell'elenco. Se viene selezionato, l'utente è avvisato che il commit ne includerà tutto il contenuto.
 - **WT-08** — Sotto l'elenco, l'utente può inserire il messaggio ed eseguire il commit tramite `git`.

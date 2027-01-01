@@ -16,7 +16,7 @@ Aprire Commit, riconoscere ogni modifica e preparare una selezione stabile anche
 
 ## Prove di accettazione
 
-- Provare in GitTests tutti gli stati insieme, incluse rinomina staged e cartelle untracked annidate. Verificare che un aggiornamento non ribalti la selezione manuale e che i conteggi siano esatti.
+- Provare in GitTests tutti gli stati insieme, incluse rinomina staged e cartelle untracked annidate. Ripetere con `status.showUntrackedFiles=no` e `status.renames=false` nella configurazione personale e ottenere lo stesso elenco. Verificare che un aggiornamento non ribalti la selezione manuale e che i conteggi siano esatti.
 
 **Prova sul pacchetto estratto** — Modificare file fuori dall’app, alternare finestre e aggiornare manualmente. Verificare nomi, colori, gruppi e spazio recuperato chiudendo i pannelli.
 

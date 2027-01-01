@@ -24,7 +24,7 @@ Accogliere l'utente con una schermata da cui riprendere subito un repository rec
 - **HOME-17** — Con un repository già aperto, il comando **Open another repository** apre la schermata iniziale in una nuova finestra.
 
 ### 2.3 Clone di un repository
-- **HOME-09** — L'utente può avviare dalla schermata iniziale un wizard leggero, in cui incolla l'URL del remoto e sceglie la cartella di destinazione.
+- **HOME-09** — L'utente può avviare dalla schermata iniziale un wizard leggero, in cui incolla l'URL del remoto e sceglie la cartella di destinazione. Gli URL SSH non sono accettati, come previsto da BR-41 in [02_branch_e_remotes.md](./02_branch_e_remotes.md).
 - **HOME-10** — La cartella di destinazione è quella finale: il repository viene clonato direttamente al suo interno, quindi l'utente può darle il nome che preferisce.
 - **HOME-11** — La destinazione deve essere vuota o non esistere ancora. Se contiene già qualcosa, il clone non parte e l'utente ne vede il motivo.
 - **HOME-18** — Se l'utente sceglie una cartella non vuota, il wizard propone di aggiungere al percorso il nome del repository ricavato dall'URL: per `C:\dev` propone `C:\dev\nome-del-repo`. La proposta si può modificare.

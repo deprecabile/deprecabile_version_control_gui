@@ -1,6 +1,6 @@
-# 44 — Ricerca globale con Ctrl+H (opzionale)
+# 45 — Ricerca globale con Ctrl+H (opzionale)
 
-**Facoltativa, solo dopo la 43.** Trovare testo salvato nel repository e raggiungere la riga esatta nell’editor.
+**Facoltativa, solo dopo la 44.** Trovare testo salvato nel repository e raggiungere la riga esatta nell’editor.
 
 ## Requisiti da chiudere
 
@@ -19,4 +19,4 @@
 
 **Prova sul pacchetto estratto** — Modificare un Markdown senza salvarlo, cercare il testo su disco e aprire la riga. Verificare avviso e conservazione del buffer.
 
-Applicare la [chiusura obbligatoria](./indice_roadmap.md#chiusura-obbligatoria) e aggiornare la riga 44 dell’indice nello stesso cambiamento.
+Applicare la [chiusura obbligatoria](./indice_roadmap.md#chiusura-obbligatoria) e aggiornare la riga 45 dell’indice nello stesso cambiamento.

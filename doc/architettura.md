@@ -10,15 +10,19 @@ Questo documento descrive la struttura tecnica dell'applicazione. Il comportamen
 | Framework | .NET 11, WPF |
 | Distribuzione | Archivio zip self-contained, senza installer né permessi amministrativi |
 | Motore Git | Eseguibile `git` trovato nel `PATH`, versione minima 2.40 |
+| Remoti | HTTPS. SSH è escluso dalla prima release (sezione 3.4) |
 | Dipendenze di produzione | Solo Markdig e AvalonEdit |
 | Configurazione | Sempre in `%APPDATA%` |
 | Lingua | Codice e interfaccia in inglese, nessun supporto i18n |
 
 Requisiti non funzionali:
 
-- avvio rapido e consumo di memoria ridotto rispetto a un IDE completo;
+- avvio rapido: al massimo 1,5 secondi dal lancio alla schermata iniziale utilizzabile;
+- consumo di memoria ridotto: al massimo 150 MB privati sulla schermata iniziale e 300 MB con un repository di 10.000 commit aperto e il log caricato;
 - interfaccia sempre reattiva: nessuna operazione Git o di I/O sul thread UI;
 - logica interamente testabile senza finestre e senza `git`.
+
+Avvio e memoria si misurano sul pacchetto di release estratto, sempre sullo stesso PC, come mediana di cinque avvii successivi a un primo avvio scartato. Un superamento blocca la chiusura della tappa. Le soglie si cambiano solo qui, motivando la modifica nella PR.
 
 ---
 
@@ -119,24 +123,35 @@ Ogni processo riceve un ambiente controllato:
 | Variabile | Valore | Motivo |
 |---|---|---|
 | `GIT_TERMINAL_PROMPT` | `0` | nessuna attesa su un terminale che non esiste |
+| `GIT_ASKPASS` | vuota | nessuna finestra di `core.askPass` o `SSH_ASKPASS`; Git Credential Manager continua a funzionare |
+| `GIT_EDITOR` e `GIT_SEQUENCE_EDITOR` | `:` | valore che `git` riconosce come editor nullo: nessun processo viene avviato e il testo proposto resta invariato |
+| `GIT_ALLOW_PROTOCOL` | rimossa | se ereditata, prevarrebbe sul blocco di SSH |
 | `GIT_LITERAL_PATHSPECS` | `1` | i caratteri speciali nei nomi file non sono interpretati |
 | `LC_ALL` | `C` | messaggi indipendenti dalla lingua del sistema |
 | `GIT_OPTIONAL_LOCKS` | `0`, solo in lettura | le letture non contendono `index.lock` |
+| `GIT_LFS_SKIP_SMUDGE` | `1`, solo in lettura | una lettura non scarica mai contenuti LFS dalla rete |
 
-I comandi che potrebbero aprire un editor ricevono il messaggio in modo esplicito, così l'editor non si apre mai.
+I comandi che accettano un messaggio lo ricevono in modo esplicito. Altri, come `git rebase --continue`, aprirebbero comunque un editor: l'editor nullo lo impedisce. Il messaggio scelto dall'utente si registra quindi prima di proseguire, mai tramite l'editor.
 
 ### 3.3 Output
 
 - Gli hash sono identificatori opachi: i repository possono usare SHA-1 (40 caratteri) o SHA-256 (64), quindi il codice non presuppone mai una lunghezza fissa.
 - Si usano formati pensati per le macchine: `--porcelain=v2`, `-z`, `--format=...`.
-- Le opzioni esplicite prevalgono sulla configurazione utente che altera l'output, ad esempio `--no-color` e `--no-ext-diff`. Lo stesso vale per la configurazione che cambia il comportamento, come `--ff` e `--no-autostash`.
+- Le opzioni esplicite prevalgono sulla configurazione utente che altera l'output o il comportamento dei comandi. L'elenco completo è la [tabella delle opzioni forzate](./roadmap/03_git_startup.md#opzioni-forzate), applicata da un solo componente. Chi introduce un nuovo comando aggiunge lì la sua riga.
 - Il runner restituisce `stdout` come **byte**. Metadati e percorsi si decodificano in UTF-8; il contenuto dei file, diff comprese, può avere altre codifiche e si decodifica separatamente.
 
 ### 3.4 Credenziali
 
-**L'app non chiede, non legge e non salva mai credenziali** (requisito BR-10). L'autenticazione è delegata agli strumenti configurati nel sistema, come Git Credential Manager e l'agente SSH.
+**L'app non chiede, non legge e non salva mai credenziali** (requisito BR-10). L'autenticazione è delegata agli strumenti configurati nel sistema, come Git Credential Manager.
 
-Ne derivano due vincoli: nessun contratto o modello dell'app rappresenta una password o un token, e le credenziali eventualmente contenute nell'URL di un remoto vengono oscurate prima di mostrare comandi, output o errori.
+**SSH è escluso dalla prima release** (requisito BR-41), perché `ssh` può restare in attesa di una passphrase o della conferma dell'host senza che l'app possa accorgersene. L'esclusione ha due livelli:
+
+- prima di un'operazione di rete l'app ricava l'URL effettivo, che tiene conto di `url.<base>.insteadOf` e `pushInsteadOf`, con `git remote get-url` (`--push` per l'invio) o, per il clone, con `git ls-remote --get-url`. Nessuno dei due contatta il remoto. Se l'URL è SSH, nella forma `ssh://` o `utente@host:percorso`, l'operazione non parte;
+- ogni comando riceve `-c protocol.ssh.allow=never`, così è `git` stesso a rifiutare SSH se il primo controllo non lo riconosce.
+
+Il supporto a SSH è un'evoluzione futura: richiederà di definire passphrase, chiavi degli host e modalità non interattiva.
+
+Per le credenziali ne derivano due vincoli: nessun contratto o modello dell'app rappresenta una password o un token, e le credenziali eventualmente contenute nell'URL di un remoto vengono oscurate prima di mostrare comandi, output o errori.
 
 ---
 
@@ -174,10 +189,16 @@ Le notifiche del filesystem possono arrivare a raffica o andare perse. Valgono q
 - **Anteprima di push**. Un solo caso d'uso costruisce una proposta immutabile con ref locale e hash della punta, hash sorgente da inviare, remoto e ref completa di destinazione. Alla conferma, dentro la mutazione, rilegge branch e punta da Git. In caso di differenza richiede una nuova conferma su dati aggiornati. Invia sempre `<hash-sorgente>:refs/heads/<branch>` per evitare che uno spostamento successivo della ref locale cambi la sorgente. Per il push parziale la sorgente è il commit selezionato. Se è stato richiesto un nuovo upstream, collegare il branch esplicitamente solo dopo il successo e previa verifica del branch interessato.
 - **Force push**. Alla protezione della sorgente aggiunge `--force-with-lease=<ref>:<hash-remoto>` con l'hash remoto mostrato nell'anteprima, mai `--force` né la forma senza hash. Un fetch successivo non deve alterare il valore confermato.
 - **Clone**: se viene annullato, il processo è terminato bruscamente e `git` può non ripulire la destinazione. Lo fa l'app, che elimina solo ciò che ha creato quel tentativo e mai una cartella preesistente.
-- **Commit**: usa `git commit --only` con l'elenco dei file selezionati, passato tramite standard input per non superare il limite di lunghezza della riga di comando di Windows. Ciò che è in staging ma non selezionato resta intatto. I file untracked vengono prima aggiunti all'indice; per un file rinominato si passano entrambi i percorsi. Il completamento di un merge fa eccezione e usa un commit dell'intero indice, perché `git` non ammette commit parziali in quel caso.
-- **Squash e modifica del messaggio**: condividono lo stesso meccanismo e non usano `rebase`. I commit selezionati sono contigui, quindi il contenuto del risultato è quello del più recente tra loro; cambiare un messaggio è il caso con un solo commit. L'app crea il nuovo commit con `git commit-tree`, ricrea allo stesso modo i commit successivi con contenuto e metadati originali e sposta il branch con `git update-ref`, indicando anche l'hash di partenza atteso. Fino a quell'ultimo passo il branch non cambia, quindi un errore non lascia il repository a metà. I vecchi commit restano recuperabili dal reflog. Le eventuali firme GPG o SSH dei commit ricreati vanno perse.
-- **Stash selettivo**. Creazione e ripristino sono mutazioni locali distinte e richieste dall'utente. Disabilitare entrambe durante operazioni sospese e gestire prima i buffer non salvati. Un semplice filtro di percorsi su `stash push` può includere lo staging di file esclusi. Preparare un indice temporaneo con la base e il solo staging selezionato tramite `GIT_INDEX_FILE` limitato ai processi interessati. Verificare che gli alberi dello stash contengano solo le modifiche richieste.
-- **Pop stash**. Provare il ripristino in una copia isolata che riproduca HEAD, indice e modifiche locali e abbia un proprio elenco degli stash. Se emergono conflitti o effetti su file estranei, fermarsi. Prima del comando reale ricontrollare HEAD, indice e file. Rileggere l'elenco da Git e risolvere l'hash scelto nel selettore corrente `stash@{n}`. Se la corrispondenza manca o è ambigua, richiedere una nuova scelta. Eseguire `git stash pop --index stash@{n}` sul repository reale. Git ripristina anche lo staging e rimuove la voce in caso di successo. Nessun `drop` aggiuntivo. Rileggere sempre elenco, indice e working tree. In caso di conflitto o errore mostrare anche eventuali effetti parziali, senza ritentare né azzerare l'indice.
+- **Commit**: usa `git commit --only` con l'elenco dei file selezionati, passato tramite standard input per non superare il limite di lunghezza della riga di comando di Windows. Ciò che è in staging ma non selezionato resta intatto. I file untracked vengono prima aggiunti all'indice; se il commit fallisce, ad esempio per un hook, l'app toglie dall'indice solo quelli che ha aggiunto, con `git update-index --force-remove`, che funziona anche senza `HEAD` e non tocca il file su disco. Per un file rinominato si passano entrambi i percorsi. Il completamento di un merge fa eccezione e usa un commit dell'intero indice, perché `git` non ammette commit parziali in quel caso.
+- **Squash e modifica del messaggio**: condividono lo stesso meccanismo e non usano `rebase`. I commit selezionati sono contigui, quindi il contenuto del risultato è quello del più recente tra loro; cambiare un messaggio è il caso con un solo commit. L'app crea il nuovo commit con `git commit-tree`, ricrea allo stesso modo i commit successivi con contenuto e metadati originali e sposta il branch con `git update-ref`, indicando anche l'hash di partenza atteso. Fino a quell'ultimo passo il branch non cambia, quindi un errore non lascia il repository a metà. I vecchi commit restano recuperabili dal reflog. Le eventuali firme GPG o SSH dei commit ricreati vanno perse. Ogni commit ricreato richiede un processo, quindi con molti discendenti l'operazione può durare minuti: l'app mostra quanti commit ha ricreato sul totale. Lo squash non è ammesso se un commit esterno alla selezione, raggiungibile dal branch, discende direttamente da un commit selezionato che non è il più recente: il suo genitore scomparirebbe. La regola si valuta sulla storia reale, non sulle righe visibili nel log.
+- **Stash selettivo**. Creazione e ripristino sono mutazioni locali distinte e richieste dall'utente. Disabilitare entrambe durante operazioni sospese e gestire prima i buffer non salvati. Un semplice filtro di percorsi su `stash push` può includere lo staging di file esclusi. Preparare un indice temporaneo con la base e il solo staging selezionato tramite `GIT_INDEX_FILE` limitato ai processi interessati. Registrare la voce con `git commit-tree` e `git stash store`, nello stesso formato di `git stash`. Prima di togliere le modifiche dal working tree, confrontare gli alberi salvati con la base e verificare che contengano solo i percorsi scelti.
+- **Pop stash**. Non usare `git stash pop --index`: se un file estraneo ha modifiche in staging il comando fallisce, e nel farlo può azzerarne lo staging. Procedere così:
+  1. Verificare che i percorsi dello stash non abbiano modifiche locali, in staging o no, e che nessun file untracked occupi il posto di uno da ripristinare. Altrimenti fermarsi e indicare i file.
+  2. Calcolare in memoria i due alberi da ripristinare, uno per i file e uno per l'indice, con `git merge-tree --write-tree --merge-base=<stash>^1 HEAD <stash>` e lo stesso comando su `<stash>^2`. Un conflitto ferma l'operazione. Nessuna copia del repository è necessaria, perché il comando non tocca indice e file.
+  3. Ricontrollare HEAD, indice e file. Ripristinare i soli percorsi dello stash, **prima i file e poi l'indice**, dagli alberi calcolati; gli untracked si leggono da `<stash>^3`.
+  4. Verificare il risultato, rileggere l'elenco da Git, risolvere l'hash scelto nel selettore corrente `stash@{n}` e rimuovere solo quella voce con `git stash drop`. Se la corrispondenza manca o è ambigua, non rimuovere nulla e avvisare.
+
+  In caso di errore la voce resta nell'elenco. Rileggere sempre lo stato e mostrare anche gli eventuali effetti parziali, senza ritentare né azzerare l'indice.
 - **Ricerca nei file**: usa `git grep --untracked`, che rispetta `.gitignore`. Il codice di uscita 1 significa "nessun risultato" e non è un errore. Come le altre letture, si annulla quando ne parte una nuova.
 - **Lock esterni**: se un altro programma detiene `index.lock`, l'app mostra l'errore e non elimina mai il file.
 - **Grandi volumi**: il log si carica a pagine e le liste sono virtualizzate. File e diff oltre una soglia configurabile si caricano solo su conferma dell'utente.
@@ -192,15 +213,18 @@ Queste regole valgono sia per l'editor di testo sia per quello dei conflitti.
 
 - **Modello di modifica**: il testo e lo stato "non salvato" stanno nella libreria. Il controllo AvalonEdit inoltra ogni modifica come posizione, testo rimosso e testo inserito; la logica resta così testabile senza WPF.
 - **Scrittura**: un solo componente salva i file del repository. Conserva codifica, BOM e fine riga, controlla che il file non sia cambiato su disco dall'apertura e lo sostituisce passando da un file temporaneo.
-- **Comandi Git**: finché un comando mutante è in corso, il salvataggio è disabilitato.
+- **Comandi Git**: finché un comando mutante è in corso, il salvataggio è disabilitato. Un'operazione *in sospeso* per un conflitto non è un comando in corso: i file non in conflitto si possono salvare.
+- **Fine riga e filtri**: con `core.autocrlf` o `.gitattributes` il contenuto nell'indice può avere fine riga o codifica diversi da quelli su disco. Una versione letta da Git e destinata al disco, o da confrontare con esso, si ottiene con `git cat-file --filters`. Le diff con i file locali usano il testo prodotto da `git diff`, che applica già la conversione, e mai un confronto diretto tra blob e disco.
 
 ### 6.2 Risoluzione dei conflitti
 
 Il comportamento è definito in [to_be/06_conflitti.md](./to_be/06_conflitti.md).
 
 - **Stato in sospeso**: si ricava dal repository e non da ciò che l'app ricorda di aver avviato. Così sopravvive a un riavvio e comprende le operazioni iniziate altrove.
-- **Versioni di partenza**: antenato comune e due lati si leggono dall'indice di `git`, non dai marcatori nel file di lavoro, che potrebbe essere già stato modificato.
+- **Versioni di partenza**: antenato comune e due lati si leggono dall'indice di `git`, non dai marcatori nel file di lavoro, che potrebbe essere già stato modificato. Si leggono con `--filters`, così base, lati e risultato hanno i fine riga del file su disco.
 - **Calcolo dei conflitti**: è delegato a `git merge-file`, su file temporanei e con marcatori di lunghezza non ambigua rispetto al contenuto. L'app non implementa un proprio algoritmo di merge.
+- **Conflitti senza editor**: binari, eliminazioni, rinomine e submodule si trattano percorso per percorso. Le scelte si ricavano dagli stadi presenti nell'indice: la versione di ciascun lato disponibile oppure l'eliminazione. Una rinomina diversa sui due lati produce tre percorsi, di cui uno con la sola versione di base, che ammette solo l'eliminazione. Per un submodule si registra nell'indice il commit scelto, senza aggiornarne la cartella.
+- **Completamento**: il commit comprende l'indice intero. Le modifiche ai file tracciati rimaste fuori dall'indice si elencano e si aggiungono solo su scelta dell'utente. `git rebase --continue` rifiuta di proseguire se ne restano.
 - **Modello del risultato**: estende il modello di modifica per composizione, aggiungendo i conflitti aperti e la loro posizione nel testo.
 - **Risoluzione parziale**. Il risultato parziale vive solo nel modello di modifica della scheda. Finché restano blocchi aperti nel file, il comando di salvataggio è disabilitato. Alla riapertura si ricostruisce il risultato dagli stadi dell'indice, senza bozze persistenti né scritture sul file di lavoro.
 - **Conferma**. A zero blocchi aperti nel file, il salvataggio usa il componente comune. Solo dopo la scrittura riuscita il file può essere segnato come risolto con `git add`.
@@ -230,6 +254,6 @@ Il comportamento è definito in [to_be/06_conflitti.md](./to_be/06_conflitti.md)
 ## 9. Build e release
 
 - La release è una cartella self-contained compressa in zip, compilata con ReadyToRun per ridurre i tempi di avvio. Trimming e NativeAOT non si usano, perché WPF non li supporta. Si includono solo le risorse in inglese (`SatelliteResourceLanguages=en`).
-- La pipeline ordinaria compila ed esegue i test senza `git`. Ignora i branch `test/**`, riservati ai test sul remoto (vedi [metodologia_tdd.md](./metodologia_tdd.md)).
-- La pipeline di release aggiunge un job con i test locali su `git` reale; il pacchetto si pubblica solo se entrambe le suite passano.
+- La pipeline ordinaria compila ed esegue `Tests`, senza `git`, e `GitTests`, con `git` reale e remoti locali. Un controllo distinto ripete `GitTests` con la versione minima di `git`. Entrambi sono obbligatori per integrare una PR. La pipeline ignora i branch `test/**`, riservati ai test sul remoto (vedi [metodologia_tdd.md](./metodologia_tdd.md)).
+- La pipeline di release ripete gli stessi controlli sul commit del tag; il pacchetto si pubblica solo se passano tutti.
 - I test sul remoto non fanno parte di nessuna pipeline: si lanciano a mano.
