@@ -22,7 +22,8 @@ public sealed class ViewModelFactory
     {
         this.dispatcher = dispatcher;
         gitCheck = new GitStartupCheck(
-            new GitLocator(environment.GetValueOrDefault("PATH", ""), File.Exists), new GitProcessRunner(environment));
+            new GitLocator(environment.GetValueOrDefault("PATH", ""), File.Exists),
+            new GitProcessRunner(environment), TimeProvider.System);
     }
 
     public MainWindowViewModel CreateMainWindow() => new(new GitStatusViewModel(gitCheck, dispatcher));

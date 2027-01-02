@@ -1,7 +1,5 @@
-using Deprecabile.GitGui.Application;
 using Deprecabile.GitGui.Composition;
 using Deprecabile.GitGui.Domain;
-using Deprecabile.GitGui.Infrastructure;
 using Deprecabile.GitGui.Presentation;
 
 namespace Deprecabile.GitGui.GitTests;
@@ -24,21 +22,25 @@ public sealed class GitStartupTests(TestContext context) : IDisposable
         Assert.AreEqual($"Git {version}", status.Summary);
     }
 
+    // La cartella corrente appartiene all'intero processo: nessun altro test deve girare insieme a questo.
     [TestMethod]
+    [DoNotParallelize]
     [Requirement("UI-01")]
-    public async Task Check_FakeGitInAnUntrustedWorkingDirectory_IsIgnored()
+    public async Task Check_FakeGitInTheUntrustedCurrentDirectory_IsIgnored()
     {
         await PlantFakeGitAsync();
-        var environment = sandbox.CreateEnvironment();
-        environment["PATH"] = $".;;{Path.GetDirectoryName(GitSandbox.GitPath)}";
+        var previous = Environment.CurrentDirectory;
+        Environment.CurrentDirectory = sandbox.Root;
+        try
+        {
+            var status = await CheckAsync($".;;{Path.GetDirectoryName(GitSandbox.GitPath)}");
 
-        var located = await new GitLocator(environment["PATH"], File.Exists).FindAsync(context.CancellationToken);
-        Assert.AreEqual(GitSandbox.GitPath, located);
-
-        // Anche partendo dalla cartella non fidata, il percorso assoluto avvia il git vero.
-        var outcome = await new GitProcessRunner(environment).ReadAsync(
-            new GitProcessRequest(located!, ForcedGitOptions.Apply("--version"), sandbox.Root), context.CancellationToken);
-        Assert.AreEqual(0, ((GitProcessExited)outcome).ExitCode);
+            Assert.IsTrue(status.IsReady, status.Details);
+        }
+        finally
+        {
+            Environment.CurrentDirectory = previous;
+        }
     }
 
     [TestMethod]

@@ -5,10 +5,12 @@ using Deprecabile.GitGui.Tests.Fakes;
 
 namespace Deprecabile.GitGui.Tests;
 
+/// <summary>Le risposte di git sono sintetiche: l'output reale è provato da GitVersionTests e dalla suite GitTests.</summary>
 [TestClass]
 public sealed class GitStatusViewModelTests(TestContext context)
 {
     private readonly FakeUiDispatcher dispatcher = new();
+    private readonly FakeClock clock = new();
 
     [TestMethod]
     [Requirement("UI-01")]
@@ -67,6 +69,19 @@ public sealed class GitStatusViewModelTests(TestContext context)
         (await CheckAsync(FakeGit.Answering(""))).Details, "--version ended with code 0 and answered nothing.\n");
 
     [TestMethod]
+    [Requirement("UI-02")]
+    public async Task Check_GitThatNeverAnswers_SaysSo()
+    {
+        var status = Create(FakeGit.Hanging());
+        var checking = status.CheckAsync(context.CancellationToken);
+        clock.Elapse();
+        await checking;
+
+        AssertProblem(status, "Git is not responding",
+            $"{FakeGit.Path} did not answer in time. Repair or reinstall Git 2.40 or later, then restart the application.");
+    }
+
+    [TestMethod]
     public async Task Check_Result_IsPublishedOnTheUiThread()
     {
         var status = Create(FakeGit.Answering("git version 2.56.1\n"));
@@ -91,7 +106,7 @@ public sealed class GitStatusViewModelTests(TestContext context)
         Assert.AreEqual("Checking Git…", status.Summary);
     }
 
-    private GitStatusViewModel Create(FakeGit git) => new(new GitStartupCheck(git, git), dispatcher);
+    private GitStatusViewModel Create(FakeGit git) => new(new GitStartupCheck(git, git, clock), dispatcher);
 
     private async Task<GitStatusViewModel> CheckAsync(FakeGit git)
     {

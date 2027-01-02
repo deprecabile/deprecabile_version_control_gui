@@ -4,9 +4,12 @@ using Deprecabile.GitGui.Tests.Fakes;
 
 namespace Deprecabile.GitGui.Tests;
 
+/// <summary>Le risposte di git sono sintetiche: l'output reale è provato da GitVersionTests e dalla suite GitTests.</summary>
 [TestClass]
 public sealed class GitStartupCheckTests(TestContext context)
 {
+    private readonly FakeClock clock = new();
+
     [TestMethod]
     [Requirement("UI-01")]
     public async Task Run_SupportedVersion_IsReadyWithTheLocatedExecutable() => Assert.AreEqual(
@@ -63,10 +66,35 @@ public sealed class GitStartupCheckTests(TestContext context)
     }
 
     [TestMethod]
+    [Requirement("UI-02")]
+    public async Task Run_GitThatNeverAnswers_IsNotRespondingAfterTheTimeout()
+    {
+        var running = RunAsync(FakeGit.Hanging());
+        Assert.AreEqual(TimeSpan.FromSeconds(30), clock.Pending);
+        Assert.IsFalse(running.IsCompleted);
+
+        clock.Elapse();
+
+        Assert.AreEqual(new GitNotResponding(FakeGit.Path), await running);
+    }
+
+    [TestMethod]
+    public async Task Run_CancelledWhileGitDoesNotAnswer_Throws()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var git = FakeGit.Hanging();
+        var running = new GitStartupCheck(git, git, clock).RunAsync(cancellation.Token);
+
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => running);
+    }
+
+    [TestMethod]
     public void Apply_AnyCommand_PutsTheForcedOptionsFirst() => Assert.AreSequenceEqual(
         ["-c", "protocol.ssh.allow=never", "-c", "submodule.recurse=false", "status", "-z"],
         ForcedGitOptions.Apply("status", "-z").ToList());
 
     private Task<IGitAvailability> RunAsync(FakeGit git) =>
-        new GitStartupCheck(git, git).RunAsync(context.CancellationToken);
+        new GitStartupCheck(git, git, clock).RunAsync(context.CancellationToken);
 }

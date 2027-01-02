@@ -26,7 +26,9 @@ internal sealed class GitProcessRunner(IReadOnlyDictionary<string, string> inher
             return new GitProcessNotStarted(error.NativeErrorCode);
         }
 
+        // Il processo nasce sospeso: nessun figlio può esistere prima che il job sia pronto ad accoglierlo.
         Action terminate = job.TryAdd(process) ? job.Terminate : () => process.Kill(entireProcessTree: true);
+        process.SafeHandle.Resume();
         process.StandardInput.Close();
         using var output = new MemoryStream();
         string errorText;
@@ -50,6 +52,7 @@ internal sealed class GitProcessRunner(IReadOnlyDictionary<string, string> inher
             WorkingDirectory = request.WorkingDirectory,
             UseShellExecute = false,
             CreateNoWindow = true,
+            StartSuspended = true,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
