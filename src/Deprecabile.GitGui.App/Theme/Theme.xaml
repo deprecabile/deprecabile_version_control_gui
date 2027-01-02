@@ -5,6 +5,8 @@
     <SolidColorBrush x:Key="WindowBackground" Color="#1E1F22" />
     <SolidColorBrush x:Key="TextPrimary" Color="#DFE1E5" />
     <SolidColorBrush x:Key="TextSelectionBackground" Color="#2E6BD6" />
+    <SolidColorBrush x:Key="TextSecondary" Color="#A8ADB5" />
+    <SolidColorBrush x:Key="TextProblem" Color="#F2777A" />
     <SolidColorBrush x:Key="ErrorDetailsBackground" Color="#2B2D30" />
     <SolidColorBrush x:Key="ErrorDetailsBorder" Color="#4E5157" />
     <SolidColorBrush x:Key="ButtonBackground" Color="#393B40" />
@@ -75,6 +77,26 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- Il colore accompagna il testo, che da solo spiega già il problema. -->
+    <Style x:Key="GitStatusSummary" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding HasProblem}" Value="True">
+                <Setter Property="Foreground" Value="{StaticResource TextProblem}" />
+                <Setter Property="FontSize" Value="18" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="GitStatusDetails" TargetType="TextBox" BasedOn="{StaticResource ErrorDetails}">
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding HasProblem}" Value="True">
+                <Setter Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </Style.Triggers>
     </Style>
 
     <Style x:Key="DialogButton" TargetType="Button">

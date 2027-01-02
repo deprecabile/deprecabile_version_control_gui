@@ -2,7 +2,7 @@
 
 A lightweight, portable Git GUI client for Windows built with **WPF**, powered under the hood by the system **`git` CLI** (resolved from `PATH`), focused on fast everyday Git workflows.
 
-> **Status:** Work in progress. The app currently opens an empty window: Git features follow the [roadmap](./doc/roadmap/indice_roadmap.md), and target specifications live in [`doc/to_be/`](./doc/to_be/README.md).
+> **Status:** Work in progress. The app currently checks that a supported Git is available at startup: the other features follow the [roadmap](./doc/roadmap/indice_roadmap.md), and target specifications live in [`doc/to_be/`](./doc/to_be/README.md).
 
 ## Goals
 

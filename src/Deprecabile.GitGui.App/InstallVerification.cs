@@ -21,10 +21,16 @@ internal static class InstallVerification
         if (!Render(main).Take(4).SequenceEqual([background.B, background.G, background.R, background.A]))
             throw new InvalidDataException("The main window was not drawn with the theme background.");
 
+        AssertTextIsDrawn(main.GitSummary);
+
         var error = new UnexpectedErrorWindow(factory.CreateUnexpectedError(new InvalidDataException("Install check")));
         ShowOffScreen(error);
-        if (Render(error.MessageText).All(channel => channel == 0))
-            throw new InvalidDataException("Text was not drawn.");
+        AssertTextIsDrawn(error.MessageText);
+    }
+
+    private static void AssertTextIsDrawn(FrameworkElement text)
+    {
+        if (Render(text).All(channel => channel == 0)) throw new InvalidDataException($"{text.Name} was not drawn.");
     }
 
     private static void ShowOffScreen(Window window)
