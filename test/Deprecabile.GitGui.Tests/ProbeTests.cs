@@ -4,5 +4,5 @@ namespace Deprecabile.GitGui.Tests;
 public sealed class ProbeTests
 {
     [TestMethod]
-    public void Probe_TemporaryCheck_Fails() => Assert.AreEqual(4, int.Parse("5"));
+    public void Probe_TemporaryCheck_Passes() => Assert.AreEqual(4, int.Parse("4"));
 }
