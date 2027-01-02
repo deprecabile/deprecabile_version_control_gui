@@ -280,9 +280,11 @@ I workflow sono in `.github/workflows/`, i passi comuni in `.github/actions/`. O
 
 `main` è protetto dal ruleset `protect-main`, senza eccezioni per nessuno: si modifica solo tramite PR, con il branch aggiornato e con `pr-checks` e `git-min-version` riusciti, accettati solo se prodotti da GitHub Actions. Push diretti, force push ed eliminazione sono rifiutati. I nomi dei due controlli fanno parte della protezione: rinominarli nel workflow senza aggiornare il ruleset blocca ogni PR.
 
+Le PR si uniscono con rebase, senza merge commit: il metodo è disattivato nelle impostazioni del repository. GitHub non offre un vero fast-forward: il rebase ricrea i commit con un nuovo hash, quindi il branch locale già unito si elimina con `git branch -D`. Un branch rimasto indietro si aggiorna con `gh pr update-branch --rebase <numero>`, non con un merge di `main`.
+
 Chi può unire una PR dipende dall'autore:
 
-- **PR del proprietario**: si uniscono da sole appena i due controlli sono verdi, se alla creazione si attiva l'auto-merge con `gh pr merge --auto --merge <numero>`. Va attivato con il proprio account e non da un workflow: un merge eseguito con il token di Actions non avvierebbe i controlli su `main`, di cui la release riusa l'esito.
+- **PR del proprietario**: si uniscono da sole appena i due controlli sono verdi, se alla creazione si attiva l'auto-merge con `gh pr merge --auto --rebase <numero>`. Va attivato con il proprio account e non da un workflow: un merge eseguito con il token di Actions non avvierebbe i controlli su `main`, di cui la release riusa l'esito.
 - **PR di altri utenti**: restano ferme finché il proprietario, indicato in `.github/CODEOWNERS`, non le approva e le unisce a mano. Lo impone un secondo ruleset, `approve-external-prs`, e nuovi commit annullano l'approvazione. Su queste PR l'auto-merge non va attivato.
 
 GitHub non permette di approvare le proprie PR, quindi il proprietario è esente da `approve-external-prs`, ma mai dai controlli di `protect-main`. L'esenzione vale per chi unisce, non per l'autore: GitHub non ricorda al proprietario di approvare, ma nessun altro può unire al suo posto.
