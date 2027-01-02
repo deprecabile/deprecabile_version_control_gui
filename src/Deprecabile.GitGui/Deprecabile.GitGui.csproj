@@ -6,6 +6,10 @@
     <RootNamespace>Deprecabile.GitGui</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <!-- L'app esiste solo per Windows: la libreria non usa WPF, ma può usare le funzioni del sistema. -->
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>windows</_Parameter1>
+    </AssemblyAttribute>
     <InternalsVisibleTo Include="Deprecabile.GitGui.Tests" />
     <InternalsVisibleTo Include="Deprecabile.GitGui.GitTests" />
     <InternalsVisibleTo Include="Deprecabile.GitGui.RemoteTests" />

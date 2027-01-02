@@ -60,22 +60,32 @@ public sealed class GitProcessRunnerTests(TestContext context) : IDisposable
     public async Task Read_Cancelled_TerminatesTheChildrenToo()
     {
         using var cancellation = new CancellationTokenSource();
-        var started = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var watcher = new FileSystemWatcher(sandbox.Root, "child.pid");
-        watcher.Renamed += (_, change) => started.TrySetResult(int.Parse(File.ReadAllText(change.FullPath)));
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var watcher = new FileSystemWatcher(sandbox.Root, "child.ready");
+        watcher.Created += (_, _) => ready.TrySetResult();
         watcher.EnableRaisingEvents = true;
 
-        // Il processo nipote di git dichiara il proprio identificativo di Windows e poi resta in attesa.
+        // Il processo nipote di git scrive il proprio identificativo di Windows, lo annuncia e resta in attesa.
         var reading = ReadAsync(sandbox.Root, cancellation.Token, "-c",
-            "alias.wait=!sh -c 'cat /proc/$$/winpid > child.tmp && mv child.tmp child.pid && sleep 300; true'", "wait");
-        using var child = Process.GetProcessById(await started.Task.WaitAsync(context.CancellationToken));
-        Assert.IsFalse(child.HasExited);
+            "alias.wait=!sh -c 'cat /proc/$$/winpid > child.pid; : > child.ready; sleep 300; true'", "wait");
+        try
+        {
+            await ready.Task.WaitAsync(context.CancellationToken);
+            using var child = Process.GetProcessById(int.Parse(
+                await File.ReadAllTextAsync(Path.Combine(sandbox.Root, "child.pid"), context.CancellationToken)));
+            Assert.IsFalse(child.HasExited);
 
-        await cancellation.CancelAsync();
+            await cancellation.CancelAsync();
 
-        var error = await Assert.ThrowsAsync<OperationCanceledException>(() => reading.WaitAsync(context.CancellationToken));
-        Assert.AreEqual(cancellation.Token, error.CancellationToken, "The test timed out while a child was still running");
-        await child.WaitForExitAsync(context.CancellationToken);
+            var error = await Assert.ThrowsAsync<OperationCanceledException>(() => reading.WaitAsync(context.CancellationToken));
+            Assert.AreEqual(cancellation.Token, error.CancellationToken, "The test timed out while a child was still running");
+            await child.WaitForExitAsync(context.CancellationToken);
+        }
+        finally
+        {
+            // Anche se la prova fallisce prima, nessun processo deve sopravviverle.
+            await cancellation.CancelAsync();
+        }
     }
 
     [TestMethod]
@@ -98,9 +108,13 @@ public sealed class GitProcessRunnerTests(TestContext context) : IDisposable
         var inherited = sandbox.CreateEnvironment();
         foreach (var name in names) inherited[name] = "hostile";
 
-        var result = await ReadAsync(inherited, sandbox.Root, context.CancellationToken, "-c", "alias.show=!env", "show");
+        var result = await ReadAsync(inherited, sandbox.Root, context.CancellationToken, "-c", "alias.print-environment=!env", "print-environment");
 
-        Assert.DoesNotContain("hostile", Encoding.UTF8.GetString(result.Output.Span));
+        Assert.AreEqual(0, result.ExitCode, result.Error);
+        var variables = Encoding.UTF8.GetString(result.Output.Span).Split('\n');
+        Assert.Contains("GIT_EDITOR=:", variables);
+        Assert.Contains("LC_ALL=C", variables);
+        Assert.IsEmpty(variables.Where(variable => variable.Contains("hostile")));
     }
 
     [TestMethod]

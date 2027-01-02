@@ -46,6 +46,8 @@ public sealed class GitStatusViewModel : ObservableObject
             GitNotRecognized git => ("Git did not report its version",
                 $"{git.Executable} --version ended with code {git.ExitCode} and answered"
                 + (git.Response == "" ? " nothing." : $": {git.Response}") + $"\n{repair}"),
+            GitNotResponding git => ("Git is not responding",
+                $"{git.Executable} did not answer in time. {repair}"),
             GitTooOld git => ("Git is too old",
                 $"{git.Executable} is version {git.Version.Text}. {install}, then restart the application."),
             _ => throw new InvalidOperationException($"Unknown availability: {availability}"),

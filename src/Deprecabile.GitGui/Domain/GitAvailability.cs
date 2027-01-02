@@ -12,4 +12,7 @@ internal sealed record GitNotRunnable(string Executable, int ErrorCode) : IGitAv
 /// <param name="Response">Ciò che il programma ha risposto al posto della versione. Può essere vuoto.</param>
 internal sealed record GitNotRecognized(string Executable, int ExitCode, string Response) : IGitAvailability;
 
+/// <summary>Il programma si è avviato ma non ha risposto in tempo.</summary>
+internal sealed record GitNotResponding(string Executable) : IGitAvailability;
+
 internal sealed record GitTooOld(string Executable, GitVersion Version) : IGitAvailability;

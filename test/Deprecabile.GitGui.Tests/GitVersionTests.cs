@@ -14,6 +14,7 @@ public sealed class GitVersionTests
     public void Parse_CapturedOutput_ReturnsTheVersion() =>
         Assert.AreEqual(new GitVersion(2, 56, "2.56.1.windows.2"), GitVersionParser.Parse(CapturedOutput));
 
+    // Righe sintetiche, nelle forme usate dalle diverse distribuzioni di git.
     [TestMethod]
     [Requirement("UI-01")]
     [DataRow("git version 2.40.0", 2, 40, "2.40.0")]
