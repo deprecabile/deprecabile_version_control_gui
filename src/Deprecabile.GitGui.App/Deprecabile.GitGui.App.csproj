@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Deprecabile.GitGui</AssemblyName>
+    <RootNamespace>Deprecabile.GitGui.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Product>Deprecabile Version Control GUI</Product>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <!-- Senza una versione di release il pacchetto si dichiara DEV, anche sul commit di un tag. -->
+  <PropertyGroup Condition="'$(GitGuiReleaseVersion)' == ''">
+    <Version>0.0.0</Version>
+    <InformationalVersion>DEV</InformationalVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(GitGuiReleaseVersion)' != ''">
+    <Version>$(GitGuiReleaseVersion)</Version>
+    <FileVersion>$(GitGuiReleaseVersion).0</FileVersion>
+    <InformationalVersion>$(GitGuiReleaseVersion)+$(GitGuiReleaseCommit)</InformationalVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Deprecabile.GitGui/Deprecabile.GitGui.csproj" />
+  </ItemGroup>
+
+  <!-- Il pacchetto ridistribuisce il runtime .NET e WPF, e deve contenerne le licenze. -->
+  <Target Name="AddRuntimeLicenses" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <RuntimeLicense Include="%(ResolvedRuntimePack.PackageDirectory)/LICENSE.TXT"
+                      Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" PublishedName="DOTNET-LICENSE.txt" />
+      <RuntimeLicense Include="%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES.TXT"
+                      Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" PublishedName="DOTNET-THIRD-PARTY-NOTICES.txt" />
+      <RuntimeLicense Include="%(ResolvedRuntimePack.PackageDirectory)/LICENSE"
+                      Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.WindowsDesktop.App'" PublishedName="WINDOWSDESKTOP-LICENSE.txt" />
+      <ResolvedFileToPublish Include="../../LICENSE" RelativePath="LICENSE" ExcludeFromSingleFile="true" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="@(RuntimeLicense)" RelativePath="%(RuntimeLicense.PublishedName)" ExcludeFromSingleFile="true" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    DirectWriteForwarder.dll è un assembly misto, gestito e nativo: Windows non può caricarlo dal bundle.
+    Le altre due sono le librerie native da cui dipende e vanno trovate nella sua stessa cartella.
+    I simboli restano nelle cartelle di build.
+  -->
+  <Target Name="PrepareSingleFile" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(PublishSingleFile)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)" ExcludeFromSingleFile="true"
+                             Condition="'%(RelativePath)' == 'DirectWriteForwarder.dll' Or
+                                        '%(RelativePath)' == 'ijwhost.dll' Or
+                                        '%(RelativePath)' == 'vcruntime140_cor3.dll'" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+</Project>
