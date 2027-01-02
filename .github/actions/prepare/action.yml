@@ -1,0 +1,33 @@
+name: Prepara la build
+description: Verifica il checkout, installa l'SDK fissato in global.json e ripristina la cache NuGet.
+
+runs:
+  using: composite
+  steps:
+    - name: Verifica file tracciati
+      shell: pwsh
+      run: |
+        $missing = git ls-files --deleted
+        if ($LASTEXITCODE -ne 0) { throw 'git ls-files non riuscito.' }
+        if ($missing) { throw "Mancano file tracciati nel checkout: $($missing -join ', ')" }
+
+    - uses: actions/setup-dotnet@v6
+      with:
+        global-json-file: global.json
+
+    - name: Verifica SDK
+      id: sdk
+      shell: pwsh
+      run: |
+        $expected = (Get-Content -Raw global.json | ConvertFrom-Json).sdk.version
+        $version = dotnet --version
+        if ($LASTEXITCODE -ne 0 -or $version -cne $expected -or $version -notmatch '^11\.0\.\d+$') {
+          throw "Richiesto l'SDK .NET 11 stabile $expected, rilevato $version."
+        }
+        "version=$version" >> $env:GITHUB_OUTPUT
+
+    - name: Cache NuGet
+      uses: actions/cache@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ steps.sdk.outputs.version }}-${{ hashFiles('global.json', '*.slnx', '**/*.csproj', '**/*.props', '**/*.targets') }}

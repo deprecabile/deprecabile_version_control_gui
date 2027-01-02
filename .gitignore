@@ -3,6 +3,7 @@ bin/
 obj/
 /artifacts/
 /publish/
+/release/
 
 # Risultati dei test e copertura
 TestResults/
@@ -27,6 +28,9 @@ coverage*.xml
 
 # File temporanei del progetto
 /temp/
+
+# Sorgenti grafici locali: le immagini usate dall'app stanno in src/Deprecabile.GitGui.App/Assets
+/img/
 
 # File di sistema di Windows
 Thumbs.db

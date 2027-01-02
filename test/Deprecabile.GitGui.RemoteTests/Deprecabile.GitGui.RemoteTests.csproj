@@ -1,0 +1,5 @@
+<Project Sdk="MSTest.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/Deprecabile.GitGui/Deprecabile.GitGui.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    # I branch test/** appartengono a RemoteTests, che si lancia solo a mano.
+    branches-ignore: ['test/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # La protezione di main richiede pr-checks e git-min-version: questi nomi spettano alle sole PR.
+  checks:
+    name: ${{ github.event_name == 'pull_request' && 'pr-checks' || 'push-checks' }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - &reject-reserved
+        name: Rifiuta i branch riservati ai test remoti
+        if: startsWith(github.head_ref, 'test/')
+        run: throw 'I branch test/** sono riservati a RemoteTests e non si integrano in main.'
+      - &checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/full-checks
+        with:
+          report-name: rapporti-${{ github.event_name }}-checks
+
+  git-min-version:
+    name: ${{ github.event_name == 'pull_request' && 'git-min-version' || 'push-git-min-version' }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - *reject-reserved
+      - *checkout
+      - uses: ./.github/actions/min-git-checks
+        with:
+          report-name: rapporti-${{ github.event_name }}-git-min-version

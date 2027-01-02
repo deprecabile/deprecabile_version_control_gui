@@ -26,7 +26,10 @@
 *.yaml text eol=lf
 *.md text eol=lf
 *.txt text eol=lf
+LICENSE text eol=lf
 *.sln text eol=crlf
+*.slnx text eol=lf
+*.manifest text eol=lf
 
 # Binary files: never modify line endings
 *.png binary

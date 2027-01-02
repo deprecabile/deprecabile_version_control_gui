@@ -1,0 +1,145 @@
+name: Release
+
+on:
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    name: release-commit
+    runs-on: windows-latest
+    timeout-minutes: 10
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Risolve il tag in un commit integrato
+        id: commit
+        env:
+          TAG: ${{ github.ref_name }}
+          CREATED: ${{ github.event.created }}
+        run: |
+          if ($env:CREATED -cne 'true') { throw 'La release parte solo dalla creazione di un tag, non da uno spostamento.' }
+          if ($env:TAG -cnotmatch '\A(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2}\z') { throw "Tag di release non valido: $env:TAG" }
+          $commit = git rev-parse --verify --end-of-options "refs/tags/$env:TAG^{commit}"
+          if ($LASTEXITCODE -ne 0) { throw "Il tag $env:TAG non indica un commit." }
+          git merge-base --is-ancestor $commit refs/remotes/origin/main
+          if ($LASTEXITCODE -ne 0) { throw "Il commit $commit non appartiene allo storico di main." }
+          "commit=$commit" >> $env:GITHUB_OUTPUT
+          Write-Host "Release $env:TAG dal commit $commit"
+
+  checks:
+    name: release-checks
+    needs: resolve
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - &checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
+          persist-credentials: false
+      - uses: ./.github/actions/full-checks
+        with:
+          report-name: rapporti-release-checks
+
+  git-min-version:
+    name: release-git-min-version
+    needs: resolve
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - uses: ./.github/actions/min-git-checks
+        with:
+          report-name: rapporti-release-git-min-version
+
+  package:
+    name: release-package
+    needs: [resolve, checks, git-min-version]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    outputs:
+      sha256: ${{ steps.build.outputs.sha256 }}
+    steps:
+      - *checkout
+      - uses: ./.github/actions/prepare
+      - name: Crea e verifica il pacchetto
+        id: build
+        env:
+          GITGUI_RELEASE_VERSION: ${{ github.ref_name }}
+        run: |
+          .\build_release.ps1
+          $hash = (Get-FileHash -LiteralPath artifacts/Deprecabile.GitGui-win-x64.zip -Algorithm SHA256).Hash
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
+      - name: Verifica checkout pulito
+        run: .\check_checkout.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pacchetto
+          path: artifacts/Deprecabile.GitGui-win-x64.zip
+          if-no-files-found: error
+          overwrite: true
+
+  # Unico job che può scrivere. Non esegue codice del progetto: allega soltanto lo ZIP già verificato.
+  draft:
+    name: release-draft
+    needs: [resolve, package]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      COMMIT: ${{ needs.resolve.outputs.commit }}
+      EXPECTED_SHA256: ${{ needs.package.outputs.sha256 }}
+      ZIP: Deprecabile.GitGui-win-x64.zip
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: pacchetto
+          path: pacchetto
+      - name: Verifica il pacchetto scaricato
+        run: |
+          $zip = "pacchetto/$env:ZIP"
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+          if ($hash -cne $env:EXPECTED_SHA256) { throw "SHA-256 inatteso: $hash" }
+          Expand-Archive -LiteralPath $zip -DestinationPath estratto
+          $version = (Get-Item estratto/Deprecabile.GitGui.exe).VersionInfo
+          if ($version.FileVersion -cne "$env:TAG.0" -or $version.ProductVersion -cne "$env:TAG+$env:COMMIT") {
+            throw "Versione inattesa: $($version.FileVersion), $($version.ProductVersion)"
+          }
+      - name: Allega lo ZIP alla bozza
+        run: |
+          $current = gh api "repos/$env:GH_REPO/commits/refs/tags/$env:TAG" --jq .sha
+          if ($LASTEXITCODE -ne 0 -or $current -cne $env:COMMIT) { throw "Il tag $env:TAG non indica più il commit verificato." }
+
+          $releases = gh api --paginate "repos/$env:GH_REPO/releases" --jq '.[] | {tag_name, draft}'
+          if ($LASTEXITCODE -ne 0) { throw 'Impossibile leggere le release.' }
+          $release = @($releases | ConvertFrom-Json | Where-Object { $_.tag_name -ceq $env:TAG })
+          if ($release.Count -gt 1) { throw "Esistono più release per il tag $env:TAG." }
+          if ($release -and !$release[0].draft) { throw "La release $env:TAG è già pubblicata." }
+          if ($release) { gh release upload --clobber $env:TAG "pacchetto/$env:ZIP" }
+          else { gh release create --verify-tag --draft --title $env:TAG --generate-notes $env:TAG "pacchetto/$env:ZIP" }
+          if ($LASTEXITCODE -ne 0) { throw 'Aggiornamento della bozza non riuscito.' }
+      - name: Verifica l'allegato pubblicato nella bozza
+        run: |
+          gh release download $env:TAG --dir allegati
+          if ($LASTEXITCODE -ne 0) { throw 'Download della bozza non riuscito.' }
+          $files = @(Get-ChildItem allegati)
+          if ($files.Count -ne 1 -or $files[0].Name -cne $env:ZIP) { throw "Allegati inattesi: $($files.Name -join ', ')" }
+          $hash = (Get-FileHash -LiteralPath $files[0].FullName -Algorithm SHA256).Hash
+          if ($hash -cne $env:EXPECTED_SHA256) { throw "SHA-256 inatteso nella bozza: $hash" }
+          "Bozza $env:TAG pronta. SHA-256 $hash" >> $env:GITHUB_STEP_SUMMARY

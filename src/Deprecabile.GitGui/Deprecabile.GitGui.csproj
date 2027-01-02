@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <!-- Il nome Deprecabile.GitGui spetta all'eseguibile distribuito: due assembly omonimi non possono convivere. -->
+    <AssemblyName>Deprecabile.GitGui.Core</AssemblyName>
+    <RootNamespace>Deprecabile.GitGui</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Deprecabile.GitGui.Tests" />
+    <InternalsVisibleTo Include="Deprecabile.GitGui.GitTests" />
+    <InternalsVisibleTo Include="Deprecabile.GitGui.RemoteTests" />
+  </ItemGroup>
+</Project>

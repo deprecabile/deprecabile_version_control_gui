@@ -1,8 +1,8 @@
 # Roadmap di Deprecabile Version Control GUI
 
-**Stato attuale — WIP · 0/44 tappe obbligatorie completate · tappa 45 facoltativa da valutare.**
+**Stato attuale — WIP · 2/44 tappe obbligatorie completate · tappa 45 facoltativa da valutare.**
 
-**Prossima tappa — [01 · Progetto WPF vuoto e release portabile](./01_empty_project.md).**
+**Prossima tappa — [03 · Controllo di Git all’avvio](./03_git_startup.md).**
 
 Questo indice è il punto di partenza di ogni sessione. La presenza di una scheda descrive lavoro pianificato. È lo stato della sua riga a indicare se la funzionalità è disponibile.
 
@@ -21,8 +21,8 @@ Merge e Pull arrivano subito dopo il push e la risoluzione dei conflitti, perch�
 
 | N. | Stato | Funzionalità | Requisiti di chiusura | PR o evidenza |
 |---|---|---|---|---|
-| 01 | Da fare | [Progetto WPF vuoto e release portabile](./01_empty_project.md) | UI 05, 12, 18 | — |
-| 02 | Da fare | [Controlli obbligatori e pacchetto con GitHub Actions](./02_ci_cd.md) | Tecnica | — |
+| 01 | Fatta | [Progetto WPF vuoto e release portabile](./01_empty_project.md) | UI 05, 12, 18 | [PR #1](https://github.com/deprecabile/deprecabile_version_control_gui/pull/1) |
+| 02 | Fatta | [Controlli obbligatori e pacchetto con GitHub Actions](./02_ci_cd.md) | Tecnica | [PR #1](https://github.com/deprecabile/deprecabile_version_control_gui/pull/1) |
 | 03 | Da fare | [Controllo di Git all’avvio](./03_git_startup.md) | UI 01–02 | — |
 | 04 | Da fare | [Schermata iniziale e preferenze](./04_settings.md) | HOME 01 · UI 10–11, 13–15, 22 | — |
 | 05 | Da fare | [Apertura e finestre indipendenti](./05_open_repository.md) | HOME 06–08, 17, 19 · UI 04 · BR 01 | — |
@@ -133,16 +133,26 @@ La 01 introduce `check_checkout.ps1` alla radice con il controllo seguente, da r
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-git diff --check
-if ($LASTEXITCODE -ne 0) { throw 'Verifica delle modifiche fallita' }
-$pending = git status --porcelain=v1 --untracked-files=all --ignore-submodules=none
-if ($LASTEXITCODE -ne 0 -or $pending) { throw "Checkout non pulito $pending" }
+$previousEncoding = [Console]::OutputEncoding
+try {
+    # Git scrive i percorsi in UTF-8. Con un'altra codifica un percorso accentato risulterebbe inesistente.
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 
-$markers = @('MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'sequencer',
-             'rebase-merge', 'rebase-apply', 'BISECT_START')
-foreach ($marker in $markers) {
-    $path = git rev-parse --path-format=absolute --git-path $marker
-    if ($LASTEXITCODE -ne 0 -or !$path) { throw "Percorso Git non risolto per $marker" }
-    if (Test-Path -LiteralPath $path) { throw "Operazione Git in sospeso ($marker)" }
+    git diff --check
+    if ($LASTEXITCODE -ne 0) { throw 'Verifica delle modifiche fallita' }
+    $pending = git status --porcelain=v1 --untracked-files=all --ignore-submodules=none
+    if ($LASTEXITCODE -ne 0 -or $pending) { throw "Checkout non pulito $pending" }
+
+    $gitDirectory = git rev-parse --path-format=absolute --git-dir
+    if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $gitDirectory)) { throw 'Cartella Git non risolta' }
+    $markers = @('MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'sequencer',
+                 'rebase-merge', 'rebase-apply', 'BISECT_START')
+    foreach ($marker in $markers) {
+        $path = git rev-parse --path-format=absolute --git-path $marker
+        if ($LASTEXITCODE -ne 0 -or !$path) { throw "Percorso Git non risolto per $marker" }
+        if (Test-Path -LiteralPath $path) { throw "Operazione Git in sospeso ($marker)" }
+    }
+} finally {
+    [Console]::OutputEncoding = $previousEncoding
 }
 ```

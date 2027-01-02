@@ -22,7 +22,7 @@ Requisiti non funzionali:
 - interfaccia sempre reattiva: nessuna operazione Git o di I/O sul thread UI;
 - logica interamente testabile senza finestre e senza `git`.
 
-Avvio e memoria si misurano sul pacchetto di release estratto, sempre sullo stesso PC, come mediana di cinque avvii successivi a un primo avvio scartato. Un superamento blocca la chiusura della tappa. Le soglie si cambiano solo qui, motivando la modifica nella PR.
+Avvio e memoria si misurano sul pacchetto di release estratto, sempre sullo stesso PC, come mediana di cinque avvii successivi a un primo avvio scartato. Le misure si eseguono con `measure_release.ps1`, sul pacchetto prodotto da `build_release.ps1`. Un superamento blocca la chiusura della tappa. Le soglie si cambiano solo qui, motivando la modifica nella PR.
 
 ---
 
@@ -41,7 +41,10 @@ test/
   Deprecabile.GitGui.Tests/       test senza git
   Deprecabile.GitGui.GitTests/    test con git reale, in locale
   Deprecabile.GitGui.RemoteTests/ test sul remoto, fuori dalla solution, solo manuali
+  Shared/                         sorgenti comuni alle tre suite, come l'attributo Requirement
 ```
+
+L'eseguibile distribuito si chiama `Deprecabile.GitGui.exe`, quindi l'assembly della libreria si chiama `Deprecabile.GitGui.Core`: due assembly omonimi non possono convivere nello stesso pacchetto. Namespace e cartelle restano quelli indicati sopra.
 
 La separazione in due progetti di produzione garantisce in compilazione il confine più importante: **nulla di ciò che sta nella libreria, ViewModel compresi, può usare tipi WPF**.
 
@@ -90,6 +93,7 @@ I ViewModel espongono proprietà osservabili e comandi, e delegano la logica all
 Contiene solo ciò che richiede WPF:
 
 - View XAML, stili e risorse, con code-behind limitato ad aspetti grafici;
+- immagini in `Assets/`, solo quelle effettivamente usate. `logo.ico` è l'icona dell'eseguibile, che WPF applica anche alle finestre;
 - implementazioni dei contratti legati alla UI, come `IClipboardService` e `IUiDispatcher`;
 - traduzione dei modelli della libreria in elementi visivi, senza decisioni applicative.
 
@@ -254,6 +258,32 @@ Il comportamento è definito in [to_be/06_conflitti.md](./to_be/06_conflitti.md)
 ## 9. Build e release
 
 - La release è una cartella self-contained compressa in zip, compilata con ReadyToRun per ridurre i tempi di avvio. Trimming e NativeAOT non si usano, perché WPF non li supporta. Si includono solo le risorse in inglese (`SatelliteResourceLanguages=en`).
+- Accanto all'eseguibile a file singolo restano soltanto le licenze, del progetto e dei runtime ridistribuiti, e tre librerie di WPF. `DirectWriteForwarder.dll` è un assembly misto, gestito e nativo, che Windows non può caricare dal bundle; `ijwhost.dll` e `vcruntime140_cor3.dll` sono le sue dipendenze native e devono trovarsi nella stessa cartella. Senza una delle tre l'app non si avvia. L'elenco esatto è in `build_release.ps1`, che rifiuta ogni file mancante o estraneo.
+- `--verify-install` è una modalità tecnica dell'eseguibile: carica le risorse, disegna le finestre fuori dallo schermo e termina con codice zero solo se sfondo e testo compaiono davvero. La usa lo script di release sul pacchetto appena estratto.
 - La pipeline ordinaria compila ed esegue `Tests`, senza `git`, e `GitTests`, con `git` reale e remoti locali. Un controllo distinto ripete `GitTests` con la versione minima di `git`. Entrambi sono obbligatori per integrare una PR. La pipeline ignora i branch `test/**`, riservati ai test sul remoto (vedi [metodologia_tdd.md](./metodologia_tdd.md)).
 - La pipeline di release ripete gli stessi controlli sul commit del tag; il pacchetto si pubblica solo se passano tutti.
 - I test sul remoto non fanno parte di nessuna pipeline: si lanciano a mano.
+
+### 9.1 Controlli su GitHub
+
+I workflow sono in `.github/workflows/`, i passi comuni in `.github/actions/`. Ogni controllo esegue `build_release.ps1`, quindi si riproduce in locale con lo stesso comando.
+
+| Evento | Controlli |
+|---|---|
+| PR verso `main` | `pr-checks` e `git-min-version`, entrambi obbligatori |
+| Push su un branch, tranne `test/**` | `push-checks` e `push-git-min-version`, informativi |
+| Creazione di un tag `X.Y.Z` | `release-checks` e `release-git-min-version`, poi il pacchetto |
+
+- `pr-checks` compila anche `RemoteTests`, esegue `Tests` senza `git` nel `PATH` e poi `GitTests` con il `git` del runner. `git-min-version` ripete `GitTests` con Git for Windows 2.40, scaricato e verificato con lo SHA-256 fissato.
+- Una PR che parte da un branch `test/**` fallisce in entrambi i controlli prima di eseguire codice del progetto.
+- I rapporti TRX sono allegati all'esecuzione, anche quando un test fallisce.
+
+`main` è protetto dal ruleset `protect-main`, senza eccezioni per nessuno: si modifica solo tramite PR, con il branch aggiornato e con `pr-checks` e `git-min-version` riusciti, accettati solo se prodotti da GitHub Actions. Push diretti, force push ed eliminazione sono rifiutati. I nomi dei due controlli fanno parte della protezione: rinominarli nel workflow senza aggiornare il ruleset blocca ogni PR.
+
+### 9.2 Pubblicare una release
+
+1. Verificare che la revisione sia integrata in `main` con i controlli verdi.
+2. Quando `RemoteTests` contiene scenari, eseguirla a mano su quella revisione, come indicato in [metodologia_tdd.md](./metodologia_tdd.md) §3.3, e annotarne l'esito. Nessuna pipeline lo fa al posto di chi pubblica.
+3. Creare e inviare il tag, senza prefisso: `git tag 1.2.3 <commit>`, poi `git push origin 1.2.3`.
+4. Il workflow ripete i due controlli sul commit del tag, crea il pacchetto e lo allega a una release in bozza, dopo aver verificato SHA-256 e versione. Una nuova esecuzione aggiorna solo la bozza dello stesso tag. Un tag spostato, fuori dallo storico di `main` o con una release già pubblicata viene rifiutato.
+5. Controllare la bozza su GitHub e pubblicarla a mano.

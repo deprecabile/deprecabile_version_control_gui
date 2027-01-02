@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Deprecabile.GitGui/Deprecabile.GitGui.csproj" />
+    <Project Path="src/Deprecabile.GitGui.App/Deprecabile.GitGui.App.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/Deprecabile.GitGui.Tests/Deprecabile.GitGui.Tests.csproj" />
+    <Project Path="test/Deprecabile.GitGui.GitTests/Deprecabile.GitGui.GitTests.csproj" />
+  </Folder>
+</Solution>
