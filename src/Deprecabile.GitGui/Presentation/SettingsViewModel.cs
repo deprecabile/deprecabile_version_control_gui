@@ -74,15 +74,31 @@ public sealed class SettingsViewModel : ObservableObject
 
     public AsyncCommand SaveCommand { get; }
 
+    /// <summary>Copia del file precedente, se il salvataggio ne ha sostituito uno mai letto.</summary>
+    internal string? KeptCopyPath { get; private set; }
+
     private async Task SaveAsync()
     {
         // Un salvataggio dura un istante e non si annulla: chiudere la finestra non deve lasciarlo a metà.
-        var error = await service.SaveAsync(Parse()!, CancellationToken.None);
-        await dispatcher.InvokeAsync(() =>
+        var outcome = await service.SaveAsync(Parse()!, CancellationToken.None);
+        await dispatcher.InvokeAsync(() => Show(outcome));
+    }
+
+    private void Show(ISettingsSaveOutcome outcome)
+    {
+        switch (outcome)
         {
-            SaveError = error is null ? "" : $"The settings could not be saved to {service.Location} (Windows error {error}).";
-            if (error is null) Saved?.Invoke(this, EventArgs.Empty);
-        });
+            case SettingsSaved saved:
+                SaveError = "";
+                KeptCopyPath = saved.CopyPath;
+                Saved?.Invoke(this, EventArgs.Empty);
+                break;
+            case SettingsNotSaved failure:
+                SaveError = $"The settings could not be saved to {service.Location} (Windows error {failure.ErrorCode}).";
+                break;
+            default:
+                throw new InvalidOperationException($"Unknown outcome: {outcome}");
+        }
     }
 
     private UserSettings? Parse() =>

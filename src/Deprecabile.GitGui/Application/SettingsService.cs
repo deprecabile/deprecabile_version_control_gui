@@ -7,6 +7,8 @@ internal sealed class SettingsService(ISettingsStore store)
 {
     // Letture e salvataggi di finestre diverse si eseguono uno alla volta.
     private readonly SemaphoreSlim gate = new(1, 1);
+    private static readonly byte[] DefaultContent = SettingsDocument.Write(UserSettings.Default);
+
     private bool isLoaded;
     private bool mustKeepACopy;
 
@@ -34,19 +36,21 @@ internal sealed class SettingsService(ISettingsStore store)
         }
     }
 
-    /// <summary>Scrive le preferenze e, solo se riesce, le rende correnti. Restituisce il codice di errore, o <c>null</c>.</summary>
-    public async Task<int?> SaveAsync(UserSettings settings, CancellationToken cancellation)
+    /// <summary>Scrive le preferenze e, solo se riesce, le rende correnti.</summary>
+    public async Task<ISettingsSaveOutcome> SaveAsync(UserSettings settings, CancellationToken cancellation)
     {
         await gate.WaitAsync(cancellation);
         try
         {
             // L'utente non ha mai visto i valori di un file che non si è potuto leggere: non si perdono.
-            if (mustKeepACopy && await store.SetAsideAsync(cancellation) is StoreFailed copyFailure) return copyFailure.ErrorCode;
-            mustKeepACopy = false;
+            var copy = mustKeepACopy ? await store.KeepCopyAsync(cancellation) : null;
+            if (copy is StoreFailed copyFailure) return new SettingsNotSaved(copyFailure.ErrorCode);
 
-            if (await store.ReplaceAsync(SettingsDocument.Write(settings), cancellation) is StoreFailed failure) return failure.ErrorCode;
+            if (await store.ReplaceAsync(SettingsDocument.Write(settings), cancellation) is StoreFailed failure)
+                return new SettingsNotSaved(failure.ErrorCode);
+            mustKeepACopy = false;
             Current = settings;
-            return null;
+            return new SettingsSaved((copy as StoreCopied)?.CopyPath);
         }
         finally
         {
@@ -59,7 +63,7 @@ internal sealed class SettingsService(ISettingsStore store)
         var stored = await store.ReadAsync(cancellation);
         if (stored is SettingsMissing)
         {
-            var created = await CreateDefaultAsync(cancellation);
+            var created = await store.CreateAsync(DefaultContent, cancellation);
             if (created is not StoreOccupied) return Describe(created);
             stored = await store.ReadAsync(cancellation);
         }
@@ -81,10 +85,12 @@ internal sealed class SettingsService(ISettingsStore store)
         return reading.Replaced;
     }
 
+    // L'originale resta al suo posto finché la sostituzione non riesce: un'interruzione non fa perdere l'avviso.
     private async Task<IReadOnlyList<ISettingsNotice>> ReplaceUnreadableAsync(CancellationToken cancellation) =>
-        await store.SetAsideAsync(cancellation) switch
+        await store.KeepCopyAsync(cancellation) switch
         {
-            StoreSetAside copy => [new SettingsUnreadable(copy.CopyPath), .. Describe(await CreateDefaultAsync(cancellation))],
+            StoreCopied copy =>
+                [new SettingsUnreadable(copy.CopyPath), .. Describe(await store.ReplaceAsync(DefaultContent, cancellation))],
             StoreFailed failure => LeaveUntouched(failure),
             _ => [],
         };
@@ -95,9 +101,6 @@ internal sealed class SettingsService(ISettingsStore store)
         return [new SettingsUntouched(failure.ErrorCode)];
     }
 
-    private Task<IStoreWriteOutcome> CreateDefaultAsync(CancellationToken cancellation) =>
-        store.CreateAsync(SettingsDocument.Write(UserSettings.Default), cancellation);
-
-    private static IReadOnlyList<ISettingsNotice> Describe(IStoreWriteOutcome created) =>
-        created is StoreFailed failure ? [new SettingsNotCreated(failure.ErrorCode)] : [];
+    private static IReadOnlyList<ISettingsNotice> Describe(IStoreWriteOutcome written) =>
+        written is StoreFailed failure ? [new SettingsNotWritten(failure.ErrorCode)] : [];
 }

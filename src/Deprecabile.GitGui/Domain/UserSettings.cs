@@ -20,9 +20,13 @@ internal sealed record UserSettings(string InitialFolder, int RecentRepositories
         var folder = text.Trim().Replace('/', '\\');
         // Dopo la lettera dell'unità un altro ':' indicherebbe un flusso alternativo di NTFS, non una cartella.
         var valid = Path.IsPathFullyQualified(folder) && folder.LastIndexOf(':') <= 1
-            && folder.IndexOfAny(InvalidCharacters) < 0;
+            && folder.IndexOfAny(InvalidCharacters) < 0 && (!folder.StartsWith('\\') || IsNetworkFolder(folder));
         return valid ? folder : null;
     }
+
+    // Un percorso di rete deve indicare server e condivisione. Con '.' al posto del server indica un dispositivo.
+    private static bool IsNetworkFolder(string folder) =>
+        folder.Split('\\', StringSplitOptions.RemoveEmptyEntries) is [not ".", _, ..];
 
     /// <summary>Scrive un percorso con <c>/</c>, che in JSON non va raddoppiato.</summary>
     public static string FormatFolder(string folder) => folder.Replace('\\', '/');

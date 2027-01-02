@@ -87,6 +87,20 @@ public sealed class SettingsFileTests(TestContext context) : IDisposable
     }
 
     [TestMethod]
+    [Requirement("UI-10")]
+    public async Task Replace_FileReleasedByAnotherProcessAfterAMoment_Succeeds()
+    {
+        await WriteOldAsync();
+        // Un'altra istanza sta leggendo il file e lo chiude mentre questa attende di riprovare.
+        await using var reader = File.Open(FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var file = new SettingsFile(Folder, new FixedClock(reader.Dispose));
+
+        Assert.IsInstanceOfType<StoreWritten>(await file.ReplaceAsync(New, context.CancellationToken));
+
+        AssertOnlyFile(New);
+    }
+
+    [TestMethod]
     public async Task Replace_Interrupted_KeepsTheOriginalAndNoTemporaryFile()
     {
         await WriteOldAsync();
@@ -127,23 +141,23 @@ public sealed class SettingsFileTests(TestContext context) : IDisposable
 
     [TestMethod]
     [Requirement("UI-11")]
-    public async Task SetAside_TwiceInTheSameSecond_KeepsBothCopies()
+    public async Task KeepCopy_TwiceInTheSameSecond_KeepsBothAndTheOriginal()
     {
         await WriteOldAsync();
-        var first = (StoreSetAside)await CreateFile().SetAsideAsync(context.CancellationToken);
+        var first = (StoreCopied)await CreateFile().KeepCopyAsync(context.CancellationToken);
         await File.WriteAllBytesAsync(FilePath, New, context.CancellationToken);
-        var second = (StoreSetAside)await CreateFile().SetAsideAsync(context.CancellationToken);
+        var second = (StoreCopied)await CreateFile().KeepCopyAsync(context.CancellationToken);
 
         Assert.AreEqual(Path.Combine(Folder, "settings.unreadable-20270102-130405.json"), first.CopyPath);
         Assert.AreEqual(Path.Combine(Folder, "settings.unreadable-20270102-130405-2.json"), second.CopyPath);
         Assert.AreSequenceEqual(Old, File.ReadAllBytes(first.CopyPath));
         Assert.AreSequenceEqual(New, File.ReadAllBytes(second.CopyPath));
-        Assert.IsFalse(File.Exists(FilePath));
+        Assert.AreSequenceEqual(New, File.ReadAllBytes(FilePath));
     }
 
     [TestMethod]
-    public async Task SetAside_MissingFile_SaysSo() =>
-        Assert.IsInstanceOfType<SettingsMissing>(await CreateFile().SetAsideAsync(context.CancellationToken));
+    public async Task KeepCopy_MissingFile_SaysSo() =>
+        Assert.IsInstanceOfType<SettingsMissing>(await CreateFile().KeepCopyAsync(context.CancellationToken));
 
     [TestMethod]
     [Requirement("UI-11")]
@@ -215,8 +229,15 @@ public sealed class SettingsFileTests(TestContext context) : IDisposable
         }
     }
 
-    private sealed class FixedClock : TimeProvider
+    private sealed class FixedClock(Action? whenWaiting = null) : TimeProvider
     {
+        /// <summary>Le attese finiscono subito, dopo aver eseguito l'azione del test.</summary>
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            whenWaiting?.Invoke();
+            return base.CreateTimer(callback, state, TimeSpan.Zero, period);
+        }
+
         public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
 
         public override DateTimeOffset GetUtcNow() => new(2027, 1, 2, 13, 4, 5, TimeSpan.Zero);

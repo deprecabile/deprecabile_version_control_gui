@@ -8,6 +8,7 @@ namespace Deprecabile.GitGui.Tests;
 [TestClass]
 public sealed class SettingsViewModelTests(TestContext context)
 {
+    private readonly FakeUiDispatcher dispatcher = new();
     private readonly FakeSettingsStore store = new("""
         {"initialFolder": "D:/dev", "recentRepositories": 20, "largeFileThresholdMB": 50, "wordWrap": true}
         """);
@@ -138,6 +139,23 @@ public sealed class SettingsViewModelTests(TestContext context)
         Assert.IsTrue(saved);
     }
 
+    [TestMethod]
+    public async Task Save_Outcome_IsPublishedOnTheUiThread()
+    {
+        var (settings, _) = await OpenAsync();
+        List<bool> onUiThread = [];
+        settings.Saved += (_, _) => onUiThread.Add(dispatcher.IsRunning);
+        settings.PropertyChanged += (_, _) => onUiThread.Add(dispatcher.IsRunning);
+
+        store.WriteError = 32;
+        await settings.SaveCommand.ExecuteAsync();
+        store.WriteError = null;
+        await settings.SaveCommand.ExecuteAsync();
+
+        // Errore comparso, errore tolto, salvataggio riuscito.
+        Assert.AreSequenceEqual([true, true, true], onUiThread);
+    }
+
     private async Task AssertCannotSaveAsync(SettingsViewModel settings)
     {
         Assert.IsFalse(settings.SaveCommand.CanExecute(null));
@@ -149,6 +167,6 @@ public sealed class SettingsViewModelTests(TestContext context)
     {
         var service = new SettingsService(store);
         await service.LoadAsync(context.CancellationToken);
-        return (new SettingsViewModel(service, new FakeUiDispatcher()), service);
+        return (new SettingsViewModel(service, dispatcher), service);
     }
 }

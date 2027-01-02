@@ -82,7 +82,7 @@ public sealed class SettingsServiceTests(TestContext context)
     [Requirement("UI-11")]
     public async Task Load_UnreadableContentThatCannotBeCopied_IsLeftUntouched()
     {
-        var store = new FakeSettingsStore("{ broken") { SetAsideError = 32 };
+        var store = new FakeSettingsStore("{ broken") { CopyError = 32 };
 
         var (service, notices) = await LoadAsync(store);
 
@@ -107,7 +107,7 @@ public sealed class SettingsServiceTests(TestContext context)
 
     [TestMethod]
     public async Task Load_FileThatCannotBeCreated_IsReported() => Assert.AreSequenceEqual(
-        [new SettingsNotCreated(5)], (await LoadAsync(new FakeSettingsStore { WriteError = 5 })).Notices);
+        [new SettingsNotWritten(5)], (await LoadAsync(new FakeSettingsStore { WriteError = 5 })).Notices);
 
     [TestMethod]
     [Requirement("UI-14")]
@@ -129,7 +129,7 @@ public sealed class SettingsServiceTests(TestContext context)
         var store = new FakeSettingsStore(DefaultText);
         var (service, _) = await LoadAsync(store);
 
-        Assert.IsNull(await service.SaveAsync(Custom, context.CancellationToken));
+        Assert.AreEqual(new SettingsSaved(CopyPath: null), await service.SaveAsync(Custom, context.CancellationToken));
 
         Assert.AreEqual(Custom, service.Current);
         Assert.AreEqual(Text(Custom), store.Content);
@@ -143,7 +143,7 @@ public sealed class SettingsServiceTests(TestContext context)
         var (service, _) = await LoadAsync(store);
         store.WriteError = 32;
 
-        Assert.AreEqual(32, await service.SaveAsync(Custom, context.CancellationToken));
+        Assert.AreEqual(new SettingsNotSaved(32), await service.SaveAsync(Custom, context.CancellationToken));
 
         Assert.AreEqual(UserSettings.Default, service.Current);
         Assert.AreEqual(DefaultText, store.Content);
@@ -157,8 +157,9 @@ public sealed class SettingsServiceTests(TestContext context)
         var (service, _) = await LoadAsync(store);
         var changed = UserSettings.Default with { WordWrap = true };
 
-        Assert.IsNull(await service.SaveAsync(changed, context.CancellationToken));
-        Assert.IsNull(await service.SaveAsync(changed with { RecentRepositories = 3 }, context.CancellationToken));
+        Assert.AreEqual(new SettingsSaved(FakeSettingsStore.CopyPath), await service.SaveAsync(changed, context.CancellationToken));
+        Assert.AreEqual(new SettingsSaved(CopyPath: null),
+            await service.SaveAsync(changed with { RecentRepositories = 3 }, context.CancellationToken));
 
         Assert.AreEqual(Text(Custom), store.Copy);
         Assert.AreEqual(Text(changed with { RecentRepositories = 3 }), store.Content);
@@ -166,12 +167,37 @@ public sealed class SettingsServiceTests(TestContext context)
 
     [TestMethod]
     [Requirement("UI-11")]
+    public async Task Save_OverAFileThatWasNeverRead_WhenWritingFails_LeavesItInPlace()
+    {
+        var store = new FakeSettingsStore(Text(Custom)) { ReadError = 32 };
+        var (service, _) = await LoadAsync(store);
+        store.WriteError = 112;
+
+        Assert.AreEqual(new SettingsNotSaved(112), await service.SaveAsync(UserSettings.Default, context.CancellationToken));
+
+        Assert.AreEqual(Text(Custom), store.Content);
+    }
+
+    [TestMethod]
+    [Requirement("UI-11")]
+    public async Task Load_UnreadableContentWhenWritingFails_ReportsBothAndLeavesItInPlace()
+    {
+        var store = new FakeSettingsStore("{ broken") { WriteError = 5 };
+
+        var (_, notices) = await LoadAsync(store);
+
+        Assert.AreSequenceEqual([new SettingsUnreadable(FakeSettingsStore.CopyPath), new SettingsNotWritten(5)], notices);
+        Assert.AreEqual("{ broken", store.Content);
+    }
+
+    [TestMethod]
+    [Requirement("UI-11")]
     public async Task Save_OverAFileThatCannotBeCopied_FailsAndLeavesItUntouched()
     {
-        var store = new FakeSettingsStore("{ broken") { SetAsideError = 32 };
+        var store = new FakeSettingsStore("{ broken") { CopyError = 32 };
         var (service, _) = await LoadAsync(store);
 
-        Assert.AreEqual(32, await service.SaveAsync(Custom, context.CancellationToken));
+        Assert.AreEqual(new SettingsNotSaved(32), await service.SaveAsync(Custom, context.CancellationToken));
 
         Assert.AreEqual("{ broken", store.Content);
     }

@@ -249,9 +249,9 @@ Il comportamento è definito in [to_be/06_conflitti.md](./to_be/06_conflitti.md)
 - I repository recenti stanno nella stessa cartella, in un file distinto, `recent.json`: sono dati che l'app aggiorna a ogni apertura, non preferenze. Così `settings.json` viene riscritto solo quando l'utente cambia qualcosa nei Settings.
 - Il formato è JSON, gestito con `System.Text.Json`. In lettura sono ammessi commenti e virgole finali; i commenti non vengono conservati quando l'app riscrive il file.
 - L'app scrive i percorsi con `/` (`C:/dev`), perché in JSON ogni `\` andrebbe raddoppiato. In lettura accetta entrambe le forme.
-- La scrittura avviene su un file temporaneo che poi sostituisce l'originale, così un'interruzione non lo danneggia.
-- Se il contenuto del file è illeggibile, l'app parte con i valori predefiniti, conserva una copia del file e avvisa l'utente. La copia è il file originale, rinominato in `settings.unreadable-<data>-<ora>.json`; al suo posto si crea quello predefinito.
-- Se il file esiste ma non si può leggere, ad esempio perché un altro programma lo tiene bloccato, l'app avvisa e non lo tocca. Un salvataggio successivo ne conserva prima una copia, perché l'utente non ne ha mai visto i valori.
+- La scrittura avviene su un file temporaneo che poi sostituisce l'originale, così un'interruzione non lo danneggia. Se un altro processo tiene aperto l'originale per un istante, la sostituzione si ritenta per circa mezzo secondo.
+- Se il contenuto del file è illeggibile, l'app parte con i valori predefiniti, conserva una copia del file e avvisa l'utente. La copia si chiama `settings.unreadable-<data>-<ora>.json`. L'originale resta al suo posto finché il file predefinito non lo sostituisce, così un'interruzione non fa perdere l'avviso.
+- Se il file esiste ma non si può leggere, ad esempio perché un altro programma lo tiene bloccato, l'app avvisa e non lo tocca. Un salvataggio successivo ne conserva prima una copia e ne mostra il percorso, perché l'utente non ne ha mai visto i valori.
 - Un singolo valore non valido viene sostituito in memoria con quello predefinito, con un avviso e senza scartare gli altri. Una preferenza assente vale il predefinito, senza avviso. In entrambi i casi il file cambia solo quando l'utente salva.
 - Una cartella iniziale ben formata ma inesistente è un valore valido: della sostituzione si occupa chi la usa (HOME-07).
 - Le finestre dello stesso processo condividono un solo componente di configurazione. Tra processi diversi prevale l'ultima scrittura.

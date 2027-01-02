@@ -73,9 +73,9 @@ public sealed class HomeViewModelTests(TestContext context)
         @"C:\profile\settings.json could not be read (Windows error 32), so the default settings are used. The file was not changed.");
 
     [TestMethod]
-    public async Task Start_FileThatCannotBeCreated_SaysSo() => await AssertWarningAsync(
+    public async Task Start_FileThatCannotBeWritten_SaysSo() => await AssertWarningAsync(
         new FakeSettingsStore { WriteError = 5 },
-        @"C:\profile\settings.json could not be created (Windows error 5). The default settings are used.");
+        @"C:\profile\settings.json could not be written (Windows error 5). The default settings are used.");
 
     [TestMethod]
     [Requirement("UI-15")]
@@ -88,6 +88,32 @@ public sealed class HomeViewModelTests(TestContext context)
         home.Warnings[0].DismissCommand.Execute(null);
 
         Assert.AreSame(other, home.Warnings.Single());
+    }
+
+    [TestMethod]
+    [Requirement("UI-11")]
+    public async Task SaveSettings_OverAFileThatWasNeverRead_ReplacesTheWarningWithTheCopy()
+    {
+        var home = await StartAsync(new FakeSettingsStore("{}") { ReadError = 32 });
+        home.OpenSettingsCommand.Execute(null);
+
+        await dialog.Shown.Single().SaveCommand.ExecuteAsync();
+
+        Assert.AreEqual(@"C:\profile\settings.json was replaced with the saved settings. The previous file was kept as C:\profile\settings.unreadable.json.",
+            home.Warnings.Single().Message);
+    }
+
+    [TestMethod]
+    [Requirement("UI-20")]
+    public async Task SaveSettings_AfterAnotherWarning_KeepsItUntilDismissed()
+    {
+        var home = await StartAsync(new FakeSettingsStore("{ broken"));
+        var warning = home.Warnings.Single();
+        home.OpenSettingsCommand.Execute(null);
+
+        await dialog.Shown.Single().SaveCommand.ExecuteAsync();
+
+        Assert.AreSame(warning, home.Warnings.Single());
     }
 
     [TestMethod]
