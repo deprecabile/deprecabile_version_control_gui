@@ -34,6 +34,15 @@ public sealed class ProjectConfigurationTests
     }
 
     [TestMethod]
+    public void App_Project_HasAnApplicationIcon()
+    {
+        var icon = Property(Load(AppProject), "ApplicationIcon");
+
+        Assert.AreEqual("Assets/logo.ico", icon);
+        Assert.IsTrue(RepositoryFiles.Exists($"{RepositoryFiles.App}/{icon}"));
+    }
+
+    [TestMethod]
     [DataRow(LibraryProject, "Markdig")]
     [DataRow(AppProject, "AvalonEdit")]
     public void Production_Packages_AreOnlyTheAllowedOnes(string path, string allowed) =>

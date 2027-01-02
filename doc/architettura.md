@@ -93,6 +93,7 @@ I ViewModel espongono proprietà osservabili e comandi, e delegano la logica all
 Contiene solo ciò che richiede WPF:
 
 - View XAML, stili e risorse, con code-behind limitato ad aspetti grafici;
+- immagini in `Assets/`, solo quelle effettivamente usate. `logo.ico` è l'icona dell'eseguibile, che WPF applica anche alle finestre;
 - implementazioni dei contratti legati alla UI, come `IClipboardService` e `IUiDispatcher`;
 - traduzione dei modelli della libreria in elementi visivi, senza decisioni applicative.
 
