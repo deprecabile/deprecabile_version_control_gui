@@ -16,8 +16,12 @@ jobs:
     name: release-commit
     runs-on: windows-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     outputs:
       commit: ${{ steps.commit.outputs.commit }}
+      verified: ${{ steps.lookup.outputs.verified }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -37,10 +41,33 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Il commit $commit non appartiene allo storico di main." }
           "commit=$commit" >> $env:GITHUB_OUTPUT
           Write-Host "Release $env:TAG dal commit $commit"
+      - name: Cerca i controlli già superati su main
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.commit.outputs.commit }}
+        run: |
+          # Vale solo una CI completa e riuscita, per un push su main dello stesso commit. Ogni dubbio fa ripetere i controlli.
+          try {
+            $response = gh api "repos/$env:GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$env:COMMIT&status=success&per_page=1"
+            if ($LASTEXITCODE -ne 0) { throw 'API Actions non disponibile.' }
+            $run = ($response | ConvertFrom-Json).workflow_runs | Select-Object -First 1
+          } catch {
+            Write-Warning 'Impossibile consultare la CI di main. Eseguo i controlli sul tag.'
+            exit 0
+          }
+          if ($run -and $run.head_sha -ceq $env:COMMIT -and $run.head_branch -ceq 'main' -and $run.event -ceq 'push' -and
+              $run.status -ceq 'completed' -and $run.conclusion -ceq 'success') {
+            "Controlli già superati su main: $($run.html_url)" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+            'verified=true' >> $env:GITHUB_OUTPUT
+          } else {
+            'Nessuna CI riuscita su main per questo commit: eseguo i controlli sul tag.' | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          }
 
   checks:
     name: release-checks
     needs: resolve
+    if: needs.resolve.outputs.verified != 'true'
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -56,6 +83,7 @@ jobs:
   git-min-version:
     name: release-git-min-version
     needs: resolve
+    if: needs.resolve.outputs.verified != 'true'
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -67,6 +95,11 @@ jobs:
   package:
     name: release-package
     needs: [resolve, checks, git-min-version]
+    # Un controllo saltato è ammesso solo se la stessa revisione li ha già superati su main.
+    if: >-
+      ${{ !cancelled() && needs.resolve.result == 'success' &&
+      ((needs.checks.result == 'success' && needs.git-min-version.result == 'success') ||
+       (needs.resolve.outputs.verified == 'true' && needs.checks.result == 'skipped' && needs.git-min-version.result == 'skipped')) }}
     runs-on: windows-latest
     timeout-minutes: 30
     outputs:
@@ -79,7 +112,7 @@ jobs:
         env:
           GITGUI_RELEASE_VERSION: ${{ github.ref_name }}
         run: |
-          .\build_release.ps1
+          .\build_release.ps1 --skipTests
           $hash = (Get-FileHash -LiteralPath artifacts/Deprecabile.GitGui-win-x64.zip -Algorithm SHA256).Hash
           "sha256=$hash" >> $env:GITHUB_OUTPUT
       - name: Verifica checkout pulito
@@ -95,6 +128,8 @@ jobs:
   draft:
     name: release-draft
     needs: [resolve, package]
+    # Senza condizione esplicita, i controlli saltati a monte farebbero saltare anche questo job.
+    if: ${{ !cancelled() && needs.package.result == 'success' }}
     runs-on: windows-latest
     timeout-minutes: 15
     permissions:

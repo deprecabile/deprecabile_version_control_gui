@@ -6,7 +6,7 @@
     <AssemblyName>Deprecabile.GitGui</AssemblyName>
     <RootNamespace>Deprecabile.GitGui.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>Assets/logo.ico</ApplicationIcon>
+    <ApplicationIcon>../../img/logo.ico</ApplicationIcon>
     <Product>Deprecabile Version Control GUI</Product>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
