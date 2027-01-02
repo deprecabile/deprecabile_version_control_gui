@@ -24,6 +24,7 @@ Riprendere il flusso di VerbaFabula in uno script autonomo. Risolvere i percorsi
 | `.\build_release.ps1 --testOnly` | Build Release, compilazione separata di RemoteTests e suite Tests senza Git. Nessun pacchetto. |
 | `.\build_release.ps1 --gitTestOnly` | Build Release e suite GitTests con il Git trovato nel PATH. Nessun pacchetto. |
 | `.\build_release.ps1` | Come `--testOnly`, poi GitTests, pubblicazione, ZIP, verifica e installazione locale. |
+| `.\build_release.ps1 --skipTests` | Solo pubblicazione, ZIP, verifica e installazione locale, per la release di un commit già provato. Non basta per chiudere una tappa. |
 | `.\build_release.ps1 --skipZip` | Stessi controlli sulla cartella, senza produrre l’archivio. Non basta per chiudere una tappa. |
 
 1. **Compilazione**. Usare `global.json`, MSTest e Microsoft.Testing.Platform coerenti in locale e CI. Salvare i TRX, fallire se una suite prevista non esegue test. Nessuna invocazione implicita di RemoteTests. Pacchetto locale DEV. Se è impostata `GITGUI_RELEASE_VERSION`, validare `X.Y.Z`, rilevare HEAD e controllare sull’EXE versione file `X.Y.Z.0` e versione prodotto `X.Y.Z+<commit>`.

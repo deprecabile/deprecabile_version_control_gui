@@ -93,7 +93,7 @@ I ViewModel espongono proprietà osservabili e comandi, e delegano la logica all
 Contiene solo ciò che richiede WPF:
 
 - View XAML, stili e risorse, con code-behind limitato ad aspetti grafici;
-- immagini in `Assets/`, solo quelle effettivamente usate. `logo.ico` è l'icona dell'eseguibile, che WPF applica anche alle finestre;
+- riferimenti alle immagini usate. I file stanno tutti in `img/`, alla radice, in un'unica copia: il progetto li collega da lì. `logo.ico` è l'icona dell'eseguibile, che WPF applica anche alle finestre;
 - implementazioni dei contratti legati alla UI, come `IClipboardService` e `IUiDispatcher`;
 - traduzione dei modelli della libreria in elementi visivi, senza decisioni applicative.
 
@@ -261,7 +261,7 @@ Il comportamento è definito in [to_be/06_conflitti.md](./to_be/06_conflitti.md)
 - Accanto all'eseguibile a file singolo restano soltanto le licenze, del progetto e dei runtime ridistribuiti, e tre librerie di WPF. `DirectWriteForwarder.dll` è un assembly misto, gestito e nativo, che Windows non può caricare dal bundle; `ijwhost.dll` e `vcruntime140_cor3.dll` sono le sue dipendenze native e devono trovarsi nella stessa cartella. Senza una delle tre l'app non si avvia. L'elenco esatto è in `build_release.ps1`, che rifiuta ogni file mancante o estraneo.
 - `--verify-install` è una modalità tecnica dell'eseguibile: carica le risorse, disegna le finestre fuori dallo schermo e termina con codice zero solo se sfondo e testo compaiono davvero. La usa lo script di release sul pacchetto appena estratto.
 - La pipeline ordinaria compila ed esegue `Tests`, senza `git`, e `GitTests`, con `git` reale e remoti locali. Un controllo distinto ripete `GitTests` con la versione minima di `git`. Entrambi sono obbligatori per integrare una PR. La pipeline ignora i branch `test/**`, riservati ai test sul remoto (vedi [metodologia_tdd.md](./metodologia_tdd.md)).
-- La pipeline di release ripete gli stessi controlli sul commit del tag; il pacchetto si pubblica solo se passano tutti.
+- La pipeline di release pubblica solo un commit che ha superato gli stessi controlli. Se li ha già superati nel push su `main` non li ripete, altrimenti li esegue sul commit del tag.
 - I test sul remoto non fanno parte di nessuna pipeline: si lanciano a mano.
 
 ### 9.1 Controlli su GitHub
@@ -272,7 +272,7 @@ I workflow sono in `.github/workflows/`, i passi comuni in `.github/actions/`. O
 |---|---|
 | PR verso `main` | `pr-checks` e `git-min-version`, entrambi obbligatori |
 | Push su un branch, tranne `test/**` | `push-checks` e `push-git-min-version`, informativi |
-| Creazione di un tag `X.Y.Z` | `release-checks` e `release-git-min-version`, poi il pacchetto |
+| Creazione di un tag `X.Y.Z` | Il pacchetto, preceduto da `release-checks` e `release-git-min-version` solo se il commit non li ha già superati su `main` |
 
 - `pr-checks` compila anche `RemoteTests`, esegue `Tests` senza `git` nel `PATH` e poi `GitTests` con il `git` del runner. `git-min-version` ripete `GitTests` con Git for Windows 2.40, scaricato e verificato con lo SHA-256 fissato.
 - Una PR che parte da un branch `test/**` fallisce in entrambi i controlli prima di eseguire codice del progetto.
@@ -280,10 +280,17 @@ I workflow sono in `.github/workflows/`, i passi comuni in `.github/actions/`. O
 
 `main` è protetto dal ruleset `protect-main`, senza eccezioni per nessuno: si modifica solo tramite PR, con il branch aggiornato e con `pr-checks` e `git-min-version` riusciti, accettati solo se prodotti da GitHub Actions. Push diretti, force push ed eliminazione sono rifiutati. I nomi dei due controlli fanno parte della protezione: rinominarli nel workflow senza aggiornare il ruleset blocca ogni PR.
 
+Chi può unire una PR dipende dall'autore:
+
+- **PR del proprietario**: si uniscono da sole appena i due controlli sono verdi, se alla creazione si attiva l'auto-merge con `gh pr merge --auto --merge <numero>`. Va attivato con il proprio account e non da un workflow: un merge eseguito con il token di Actions non avvierebbe i controlli su `main`, di cui la release riusa l'esito.
+- **PR di altri utenti**: restano ferme finché il proprietario, indicato in `.github/CODEOWNERS`, non le approva e le unisce a mano. Lo impone un secondo ruleset, `approve-external-prs`, e nuovi commit annullano l'approvazione. Su queste PR l'auto-merge non va attivato.
+
+GitHub non permette di approvare le proprie PR, quindi il proprietario è esente da `approve-external-prs`, ma mai dai controlli di `protect-main`. L'esenzione vale per chi unisce, non per l'autore: GitHub non ricorda al proprietario di approvare, ma nessun altro può unire al suo posto.
+
 ### 9.2 Pubblicare una release
 
-1. Verificare che la revisione sia integrata in `main` con i controlli verdi.
+1. Verificare che la revisione sia integrata in `main` e attendere che i controlli di quel push siano verdi. Un tag inviato prima è valido, ma ripete i test.
 2. Quando `RemoteTests` contiene scenari, eseguirla a mano su quella revisione, come indicato in [metodologia_tdd.md](./metodologia_tdd.md) §3.3, e annotarne l'esito. Nessuna pipeline lo fa al posto di chi pubblica.
 3. Creare e inviare il tag, senza prefisso: `git tag 1.2.3 <commit>`, poi `git push origin 1.2.3`.
-4. Il workflow ripete i due controlli sul commit del tag, crea il pacchetto e lo allega a una release in bozza, dopo aver verificato SHA-256 e versione. Una nuova esecuzione aggiorna solo la bozza dello stesso tag. Un tag spostato, fuori dallo storico di `main` o con una release già pubblicata viene rifiutato.
+4. Il workflow cerca una CI completa e riuscita per un push su `main` dello stesso commit. Se la trova salta i due controlli, altrimenti o in caso di dubbio li esegue. Poi crea il pacchetto con `build_release.ps1 --skipTests`, che mantiene la verifica dello ZIP estratto, e lo allega a una release in bozza, dopo aver verificato SHA-256 e versione. Una nuova esecuzione aggiorna solo la bozza dello stesso tag. Un tag spostato, fuori dallo storico di `main` o con una release già pubblicata viene rifiutato.
 5. Controllare la bozza su GitHub e pubblicarla a mano.

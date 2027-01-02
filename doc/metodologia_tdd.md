@@ -40,7 +40,7 @@ I test usano **MSTest** e si dividono in tre progetti, secondo ciò di cui hanno
 | Usa il disco | solo per leggere sorgenti e specifiche nei test di struttura | cartelle temporanee | cartelle temporanee |
 | `dotnet test` sulla solution | sì | sì | **no** |
 | Pipeline ordinaria | sì | sì, anche con `git` 2.40 | no, solo compilazione |
-| Pipeline di release | sì | sì, anche con `git` 2.40 | no |
+| Pipeline di release | solo se il commit non l'ha già superata su `main` | come `Tests`, anche con `git` 2.40 | no |
 | Avvio | a ogni ciclo | quando serve (sezione 3.4) | **solo esplicito, a mano** (sezione 3.4) |
 
 ### 3.1 Test senza `git`

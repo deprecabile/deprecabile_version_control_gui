@@ -3,17 +3,19 @@ param([Parameter(ValueFromRemainingArguments)][string[]]$Options = @())
 
 $ErrorActionPreference = 'Stop'
 foreach ($option in $Options) {
-    if ($option -cnotin '--help', '--testOnly', '--gitTestOnly', '--skipZip') {
+    if ($option -cnotin '--help', '--testOnly', '--gitTestOnly', '--skipTests', '--skipZip') {
         throw "Opzione sconosciuta: $option. Usa --help."
     }
 }
 if ($Options -ccontains '--help') {
     Write-Output @'
-.\build_release.ps1 [--testOnly | --gitTestOnly | --skipZip]
+.\build_release.ps1 [--testOnly | --gitTestOnly | --skipTests | --skipZip]
   Compila e prova Deprecabile Version Control GUI, poi prepara il pacchetto portabile
   in release\ e artifacts\Deprecabile.GitGui-win-x64.zip.
   --testOnly     Compila tutto, RemoteTests compresi, ed esegue Tests. Non richiede git.
   --gitTestOnly  Compila la solution ed esegue GitTests con il git trovato nel PATH.
+  --skipTests    Prepara e verifica il pacchetto senza eseguire le suite. Lo usa la release su GitHub,
+                 per un commit che le ha già superate. Non basta per chiudere una tappa.
   --skipZip      Prepara e verifica soltanto la cartella release\. Non basta per chiudere una tappa.
   --help         Mostra questa guida.
   Senza GITGUI_RELEASE_VERSION il pacchetto è DEV, anche sul commit di un tag.
@@ -24,6 +26,7 @@ if ($Options -ccontains '--help') {
 if (@($Options | Sort-Object -Unique).Count -gt 1) { throw 'Scegli una sola opzione. Usa --help.' }
 $testOnly = $Options -ccontains '--testOnly'
 $gitTestOnly = $Options -ccontains '--gitTestOnly'
+$skipTests = $Options -ccontains '--skipTests'
 $skipZip = $Options -ccontains '--skipZip'
 
 $projectRoot = [IO.Path]::GetFullPath($PSScriptRoot)
@@ -286,16 +289,18 @@ Push-Location -LiteralPath $projectRoot
 try {
     if (!$testOnly -and !$gitTestOnly) { Assert-ReplaceableDestination }
 
-    Invoke-Dotnet @('restore', $solution)
-    Invoke-Dotnet @('build', $solution, '-c', 'Release', '--no-restore', '--nologo')
-    if (!$gitTestOnly) {
+    if (!$skipTests) {
+        Invoke-Dotnet @('restore', $solution)
+        Invoke-Dotnet @('build', $solution, '-c', 'Release', '--no-restore', '--nologo')
+    }
+    if (!$gitTestOnly -and !$skipTests) {
         # RemoteTests scrive sul remoto: qui si compila soltanto, e si lancia esclusivamente a mano.
         $remoteTests = Join-Path $testRoot 'Deprecabile.GitGui.RemoteTests'
         Invoke-Dotnet @('restore', $remoteTests)
         Invoke-Dotnet @('build', $remoteTests, '-c', 'Release', '--no-restore', '--nologo')
         Invoke-Suite 'Tests' 'TestSuites_CurrentSources_UseOnlyDefinedRequirements'
     }
-    if (!$testOnly) { Invoke-Suite 'GitTests' 'GitVersion_ExecutableInPath_IsSupported' }
+    if (!$testOnly -and !$skipTests) { Invoke-Suite 'GitTests' 'GitVersion_ExecutableInPath_IsSupported' }
     if (!$testOnly -and !$gitTestOnly) { New-Package }
 } finally {
     Pop-Location

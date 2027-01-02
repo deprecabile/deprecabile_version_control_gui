@@ -38,7 +38,7 @@ public sealed class ProjectConfigurationTests
     {
         var icon = Property(Load(AppProject), "ApplicationIcon");
 
-        Assert.AreEqual("Assets/logo.ico", icon);
+        Assert.AreEqual("../../img/logo.ico", icon);
         Assert.IsTrue(RepositoryFiles.Exists($"{RepositoryFiles.App}/{icon}"));
     }
 
