@@ -65,7 +65,7 @@ L'applicativo organizza l'esperienza utente attorno alle seguenti aree:
 - **UI-13** — L'utente può modificare le preferenze in una schermata **Settings**, raggiungibile anche dalla schermata iniziale.
 - **UI-14** — L'utente può modificare `settings.json` anche a mano; le modifiche valgono dall'avvio successivo. Il file viene creato al primo avvio con tutte le preferenze e i loro valori predefiniti.
 - **UI-15** — Se una singola preferenza ha un valore non valido, l'applicativo usa per quella il valore predefinito, mantiene le altre e avvisa l'utente.
-- **UI-22** — Le preferenze sono: cartella iniziale, numero di repository recenti, soglia dei file grandi, a capo automatico nell'editor.
+- **UI-22** — Le preferenze sono: cartella iniziale (predefinita `C:\`), numero di repository recenti (da 1 a 50, predefinito 10), soglia dei file grandi (da 1 a 100 MB, predefinita 5), a capo automatico nell'editor (predefinito disattivato).
 
 ---
 

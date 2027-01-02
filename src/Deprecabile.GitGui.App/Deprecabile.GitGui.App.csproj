@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../Deprecabile.GitGui/Deprecabile.GitGui.csproj" />
+    <Resource Include="../../img/logo_256.png" Link="Images/logo_256.png" />
   </ItemGroup>
 
   <!-- Il pacchetto ridistribuisce il runtime .NET e WPF, e deve contenerne le licenze. -->

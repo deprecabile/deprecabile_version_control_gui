@@ -2,9 +2,10 @@ namespace Deprecabile.GitGui.Presentation;
 
 public sealed class MainWindowViewModel
 {
-    internal MainWindowViewModel(GitStatusViewModel git) => Git = git;
+    internal MainWindowViewModel(HomeViewModel home) => Home = home;
 
     public string Title => "Deprecabile Version Control GUI";
 
-    public GitStatusViewModel Git { get; }
+    /// <summary>Contenuto della finestra all'apertura.</summary>
+    public HomeViewModel Home { get; }
 }

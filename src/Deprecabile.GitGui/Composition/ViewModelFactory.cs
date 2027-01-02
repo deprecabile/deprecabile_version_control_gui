@@ -11,6 +11,7 @@ public sealed class ViewModelFactory
 {
     private readonly IUiDispatcher dispatcher;
     private readonly GitStartupCheck gitCheck;
+    private readonly SettingsService settings;
 
     public ViewModelFactory(IUiDispatcher dispatcher)
         : this(dispatcher, ReadEnvironment())
@@ -24,11 +25,23 @@ public sealed class ViewModelFactory
         gitCheck = new GitStartupCheck(
             new GitLocator(environment.GetValueOrDefault("PATH", ""), File.Exists),
             new GitProcessRunner(environment), TimeProvider.System);
+        // Un solo componente per tutte le finestre del processo.
+        settings = new SettingsService(new SettingsFile(
+            Path.Combine(FindApplicationData(environment), "DeprecabileVersionControlGui"), TimeProvider.System));
     }
 
-    public MainWindowViewModel CreateMainWindow() => new(new GitStatusViewModel(gitCheck, dispatcher));
+    /// <param name="settingsDialog">Apre i Settings davanti alla finestra a cui appartiene il ViewModel.</param>
+    public MainWindowViewModel CreateMainWindow(ISettingsDialog settingsDialog) => new(new HomeViewModel(
+        new GitStatusViewModel(gitCheck, dispatcher), settings, CreateSettings, settingsDialog, dispatcher));
+
+    public SettingsViewModel CreateSettings() => new(settings, dispatcher);
 
     public UnexpectedErrorViewModel CreateUnexpectedError(Exception error) => new(error);
+
+    // La variabile permette di usare un profilo diverso per un solo processo, a differenza della cartella di sistema.
+    private static string FindApplicationData(IReadOnlyDictionary<string, string> environment) =>
+        environment.GetValueOrDefault("APPDATA", "") is var folder && Path.IsPathFullyQualified(folder)
+            ? folder : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 
     private static Dictionary<string, string> ReadEnvironment()
     {

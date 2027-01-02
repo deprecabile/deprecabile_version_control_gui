@@ -14,14 +14,19 @@ internal static class InstallVerification
 {
     public static void Run(ViewModelFactory factory)
     {
-        var main = new MainWindow(factory.CreateMainWindow());
+        var main = new MainWindow(factory);
         ShowOffScreen(main);
         var background = ((SolidColorBrush)main.FindResource("WindowBackground")).Color;
         // Render restituisce i canali nell'ordine blu, verde, rosso, alfa.
         if (!Render(main).Take(4).SequenceEqual([background.B, background.G, background.R, background.A]))
             throw new InvalidDataException("The main window was not drawn with the theme background.");
 
-        AssertTextIsDrawn(main.GitSummary);
+        AssertTextIsDrawn(main.Home.GitSummary);
+
+        // Le preferenze non si leggono: la verifica non deve creare file nel profilo.
+        var settings = new SettingsWindow(factory.CreateSettings());
+        ShowOffScreen(settings);
+        AssertTextIsDrawn(settings.InitialFolderLabel);
 
         var error = new UnexpectedErrorWindow(factory.CreateUnexpectedError(new InvalidDataException("Install check")));
         ShowOffScreen(error);

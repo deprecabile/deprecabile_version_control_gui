@@ -1,0 +1,38 @@
+<Window x:Class="Deprecabile.GitGui.App.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding Title, Mode=OneTime}"
+        Width="560" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource WindowBackground}"
+        FocusManager.FocusedElement="{Binding ElementName=InitialFolderField}">
+    <StackPanel Margin="20">
+        <Label x:Name="InitialFolderLabel" Target="{Binding ElementName=InitialFolderField}"
+               Content="_Initial folder" Style="{StaticResource FieldLabel}" />
+        <TextBox x:Name="InitialFolderField" Style="{StaticResource Field}"
+                 Text="{Binding InitialFolder, UpdateSourceTrigger=PropertyChanged}" />
+        <TextBlock Text="{Binding InitialFolderError}" Style="{StaticResource FieldError}" />
+
+        <Label Target="{Binding ElementName=RecentRepositoriesField}"
+               Content="Maximum number of _recent repositories" Style="{StaticResource FieldLabel}" />
+        <TextBox x:Name="RecentRepositoriesField" Width="96" HorizontalAlignment="Left" Style="{StaticResource Field}"
+                 Text="{Binding RecentRepositories, UpdateSourceTrigger=PropertyChanged}" />
+        <TextBlock Text="{Binding RecentRepositoriesError}" Style="{StaticResource FieldError}" />
+
+        <Label Target="{Binding ElementName=LargeFileThresholdField}"
+               Content="Ask before opening files _larger than (MB)" Style="{StaticResource FieldLabel}" />
+        <TextBox x:Name="LargeFileThresholdField" Width="96" HorizontalAlignment="Left" Style="{StaticResource Field}"
+                 Text="{Binding LargeFileThreshold, UpdateSourceTrigger=PropertyChanged}" />
+        <TextBlock Text="{Binding LargeFileThresholdError}" Style="{StaticResource FieldError}" />
+
+        <CheckBox Content="_Wrap long lines in the editor" Margin="0,12,0,0" Style="{StaticResource Option}"
+                  IsChecked="{Binding WordWrap}" />
+
+        <TextBlock Text="{Binding SaveError}" Margin="0,12,0,0" Style="{StaticResource FieldError}" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button Content="_Save" IsDefault="True" MinWidth="88" Command="{Binding SaveCommand}"
+                    Style="{StaticResource DialogButton}" />
+            <Button Content="_Cancel" IsCancel="True" MinWidth="88" Margin="8,0,0,0" Style="{StaticResource DialogButton}" />
+        </StackPanel>
+    </StackPanel>
+</Window>
