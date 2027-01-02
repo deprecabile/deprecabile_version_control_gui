@@ -5,9 +5,9 @@ using Deprecabile.GitGui.Presentation;
 
 namespace Deprecabile.GitGui.App;
 
-public sealed partial class App : Application
+public sealed partial class App : System.Windows.Application
 {
-    private readonly ViewModelFactory factory = new();
+    private readonly ViewModelFactory factory = new(new WpfUiDispatcher(Dispatcher.CurrentDispatcher));
     private readonly StartupOptions options = StartupOptions.Parse(Environment.GetCommandLineArgs()[1..]);
     private bool isReportingError;
 
@@ -31,7 +31,28 @@ public sealed partial class App : Application
             return;
         }
 
-        new MainWindow(factory.CreateMainWindow()).Show();
+        ShowMainWindow();
+    }
+
+    private void ShowMainWindow()
+    {
+        var viewModel = factory.CreateMainWindow();
+        var window = new MainWindow(viewModel);
+        var closed = new CancellationTokenSource();
+        window.Closed += (_, _) => closed.Cancel();
+        // Il controllo di git comincia a finestra già visibile, così non ne ritarda la comparsa.
+        window.ContentRendered += async (_, _) =>
+        {
+            try
+            {
+                await viewModel.Git.CheckAsync(closed.Token);
+            }
+            catch (OperationCanceledException) when (closed.IsCancellationRequested)
+            {
+                // La finestra è stata chiusa: il risultato non interessa più a nessuno.
+            }
+        };
+        window.Show();
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

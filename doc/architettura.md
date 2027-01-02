@@ -69,7 +69,7 @@ App WPF ──► Presentation ──► Application ──► Domain ◄── 
 
 - Modelli immutabili: `CommitSummary`, `WorkingTreeEntry`, `BranchInfo`, `DiffDocument`.
 - Regole pure, ad esempio la validità di una selezione per lo squash.
-- Contratti verso l'esterno: `IGitProcessRunner`, `IFileSystem`, `IRepositoryWatcher`, `ISettingsStore`, `IClipboardService`, `IUiDispatcher`.
+- Contratti verso l'esterno: `IGitProcessRunner`, `IGitLocator`, `IFileSystem`, `IRepositoryWatcher`, `ISettingsStore`, `IClipboardService`, `IUiDispatcher`.
 
 ### 2.3 Application
 
@@ -188,7 +188,7 @@ Le notifiche del filesystem possono arrivare a raffica o andare perse. Valgono q
 
 - **Comandi mutanti**: uno alla volta per sessione. Mentre uno è in corso gli altri sono disabilitati, non accodati, perché un comando in coda agirebbe su uno stato che l'utente non ha ancora visto.
 - **Letture**: possono procedere in parallelo. Una nuova selezione cancella la lettura precedente, e un risultato arrivato in ritardo viene scartato.
-- **Cancellazione**: le letture si interrompono terminando il processo e i suoi figli. I comandi mutanti locali non si interrompono, per non lasciare il repository a metà. Le operazioni di rete si interrompono solo su richiesta esplicita, seguita da un riallineamento.
+- **Cancellazione**: le letture si interrompono terminando il processo e i suoi figli. Un Job Object di Windows li raccoglie tutti, perché la shell di `git` interrompe la catena dei genitori e sfuggirebbe a una ricerca dei soli figli. I comandi mutanti locali non si interrompono, per non lasciare il repository a metà. Le operazioni di rete si interrompono solo su richiesta esplicita, seguita da un riallineamento.
 - **Pull**: non usa `git pull`, ma `git fetch` seguito da un comando di integrazione separato. Solo il primo è annullabile, e tra i due l'app può chiedere all'utente come procedere. L'intera sequenza conta come un solo comando mutante.
 - **Anteprima di push**. Un solo caso d'uso costruisce una proposta immutabile con ref locale e hash della punta, hash sorgente da inviare, remoto e ref completa di destinazione. Alla conferma, dentro la mutazione, rilegge branch e punta da Git. In caso di differenza richiede una nuova conferma su dati aggiornati. Invia sempre `<hash-sorgente>:refs/heads/<branch>` per evitare che uno spostamento successivo della ref locale cambi la sorgente. Per il push parziale la sorgente è il commit selezionato. Se è stato richiesto un nuovo upstream, collegare il branch esplicitamente solo dopo il successo e previa verifica del branch interessato.
 - **Force push**. Alla protezione della sorgente aggiunge `--force-with-lease=<ref>:<hash-remoto>` con l'hash remoto mostrato nell'anteprima, mai `--force` né la forma senza hash. Un fetch successivo non deve alterare il valore confermato.

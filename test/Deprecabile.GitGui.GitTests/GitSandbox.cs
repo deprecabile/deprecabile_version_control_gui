@@ -38,6 +38,25 @@ internal sealed class GitSandbox : IDisposable
         .Select(directory => Path.Combine(directory, executable)).FirstOrDefault(File.Exists)
         ?? throw new InvalidOperationException($"{executable} is required by this suite but it is not in the PATH.");
 
+    /// <summary>
+    /// Ambiente di questo processo senza la configurazione personale di git. È anche quello da far ereditare
+    /// al codice di produzione, che aggiunge da sé le proprie variabili.
+    /// </summary>
+    public Dictionary<string, string> CreateEnvironment()
+    {
+        var environment = new ProcessStartInfo().Environment
+            .Where(variable => !variable.Key.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(variable => variable.Key, variable => variable.Value ?? "", StringComparer.OrdinalIgnoreCase);
+        environment["GIT_CONFIG_NOSYSTEM"] = "1";
+        environment["GIT_CONFIG_GLOBAL"] = configuration;
+        environment["GIT_AUTHOR_DATE"] = environment["GIT_COMMITTER_DATE"] = "2026-01-02T03:04:05+00:00";
+        return environment;
+    }
+
+    /// <summary>Aggiunge valori alla configurazione globale della prova.</summary>
+    public Task ConfigureAsync(string key, string value) =>
+        GitAsync(Root, "config", "--file", configuration, key, value);
+
     /// <summary>Esegue git e restituisce l'esito, anche se è un fallimento.</summary>
     public Task<ProcessResult> TryGitAsync(string directory, params string[] arguments) =>
         RunAsync(GitPath, directory, arguments);
@@ -63,13 +82,10 @@ internal sealed class GitSandbox : IDisposable
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
         };
-        foreach (var inherited in start.Environment.Keys.Where(name => name.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToList())
-            start.Environment.Remove(inherited);
-        start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
-        start.Environment["GIT_CONFIG_GLOBAL"] = configuration;
+        start.Environment.Clear();
+        foreach (var (name, value) in CreateEnvironment()) start.Environment[name] = value;
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
         start.Environment["GIT_EDITOR"] = start.Environment["GIT_SEQUENCE_EDITOR"] = ":";
-        start.Environment["GIT_AUTHOR_DATE"] = start.Environment["GIT_COMMITTER_DATE"] = "2026-01-02T03:04:05+00:00";
         start.Environment["LC_ALL"] = "C";
 
         using var process = Process.Start(start)!;

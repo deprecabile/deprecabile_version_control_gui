@@ -1,12 +1,13 @@
 using System.Globalization;
 using Deprecabile.GitGui.Composition;
+using Deprecabile.GitGui.Tests.Fakes;
 
 namespace Deprecabile.GitGui.Tests;
 
 [TestClass]
 public sealed class UserInterfaceTextTests
 {
-    private readonly ViewModelFactory factory = new();
+    private readonly ViewModelFactory factory = new(new FakeUiDispatcher());
 
     [TestMethod]
     [Requirement("UI-12")]
