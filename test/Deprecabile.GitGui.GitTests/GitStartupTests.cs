@@ -1,5 +1,4 @@
 using Deprecabile.GitGui.Composition;
-using Deprecabile.GitGui.Domain;
 using Deprecabile.GitGui.Presentation;
 
 namespace Deprecabile.GitGui.GitTests;
@@ -78,17 +77,8 @@ public sealed class GitStartupTests(TestContext context) : IDisposable
     {
         var environment = sandbox.CreateEnvironment();
         environment["PATH"] = path;
-        var status = new ViewModelFactory(new ImmediateDispatcher(), environment).CreateMainWindow().Git;
+        var status = new ViewModelFactory(new ImmediateDispatcher(), environment).CreateMainWindow(new NoSettingsDialog()).Home.Git;
         await status.CheckAsync(context.CancellationToken);
         return status;
-    }
-
-    private sealed class ImmediateDispatcher : IUiDispatcher
-    {
-        public Task InvokeAsync(Action action)
-        {
-            action();
-            return Task.CompletedTask;
-        }
     }
 }

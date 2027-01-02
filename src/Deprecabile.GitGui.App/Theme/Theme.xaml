@@ -6,9 +6,17 @@
     <SolidColorBrush x:Key="TextPrimary" Color="#DFE1E5" />
     <SolidColorBrush x:Key="TextSelectionBackground" Color="#2E6BD6" />
     <SolidColorBrush x:Key="TextSecondary" Color="#A8ADB5" />
+    <SolidColorBrush x:Key="TextDisabled" Color="#6F737A" />
     <SolidColorBrush x:Key="TextProblem" Color="#F2777A" />
     <SolidColorBrush x:Key="ErrorDetailsBackground" Color="#2B2D30" />
     <SolidColorBrush x:Key="ErrorDetailsBorder" Color="#4E5157" />
+    <SolidColorBrush x:Key="FieldBackground" Color="#2B2D30" />
+    <SolidColorBrush x:Key="FieldBorder" Color="#6F737A" />
+    <SolidColorBrush x:Key="FieldFocusedBorder" Color="#548AF7" />
+    <SolidColorBrush x:Key="FieldCaret" Color="#DFE1E5" />
+    <SolidColorBrush x:Key="OptionMark" Color="#DFE1E5" />
+    <SolidColorBrush x:Key="WarningBackground" Color="#45391F" />
+    <SolidColorBrush x:Key="WarningBorder" Color="#8C6D2B" />
     <SolidColorBrush x:Key="ButtonBackground" Color="#393B40" />
     <SolidColorBrush x:Key="ButtonHoverBackground" Color="#4E5157" />
     <SolidColorBrush x:Key="ButtonBorder" Color="#6F737A" />
@@ -99,6 +107,86 @@
         </Style.Triggers>
     </Style>
 
+    <Style x:Key="Warning" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource WarningBackground}" />
+        <Setter Property="BorderBrush" Value="{StaticResource WarningBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="12,8" />
+        <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+
+    <Style x:Key="FieldLabel" TargetType="Label">
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        <Setter Property="Padding" Value="0,8,0,4" />
+    </Style>
+
+    <Style x:Key="FieldError" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource TextProblem}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Style.Triggers>
+            <Trigger Property="Text" Value="">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Field" TargetType="TextBox">
+        <Setter Property="Background" Value="{StaticResource FieldBackground}" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        <Setter Property="CaretBrush" Value="{StaticResource FieldCaret}" />
+        <Setter Property="SelectionBrush" Value="{StaticResource TextSelectionBackground}" />
+        <Setter Property="BorderBrush" Value="{StaticResource FieldBorder}" />
+        <Setter Property="Padding" Value="6,5" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" CornerRadius="4">
+                        <ScrollViewer x:Name="PART_ContentHost" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter Property="BorderBrush" Value="{StaticResource FieldFocusedBorder}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Option" TargetType="CheckBox">
+        <Setter Property="Background" Value="{StaticResource FieldBackground}" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        <Setter Property="BorderBrush" Value="{StaticResource FieldBorder}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <!-- Lo sfondo della finestra rende cliccabile anche lo spazio tra casella e testo. -->
+                    <StackPanel Orientation="Horizontal" Background="{StaticResource WindowBackground}">
+                        <Border Width="18" Height="18" VerticalAlignment="Center" CornerRadius="3" BorderThickness="1"
+                                Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
+                            <Path x:Name="Mark" Data="M 3,8 L 7,12 L 13,4" StrokeThickness="2"
+                                  Stroke="{StaticResource OptionMark}" Visibility="Hidden" />
+                        </Border>
+                        <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter Property="BorderBrush" Value="{StaticResource FieldFocusedBorder}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <Style x:Key="DialogButton" TargetType="Button">
         <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
         <Setter Property="Background" Value="{StaticResource ButtonBackground}" />
@@ -110,7 +198,7 @@
                 <ControlTemplate TargetType="Button">
                     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="1" CornerRadius="4" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True" />
                     </Border>
                 </ControlTemplate>
             </Setter.Value>
@@ -118,6 +206,9 @@
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" Value="{StaticResource ButtonHoverBackground}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{StaticResource TextDisabled}" />
             </Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter Property="BorderBrush" Value="{StaticResource ButtonFocusedBorder}" />

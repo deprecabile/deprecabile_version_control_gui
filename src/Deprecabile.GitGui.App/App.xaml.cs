@@ -36,16 +36,15 @@ public sealed partial class App : System.Windows.Application
 
     private void ShowMainWindow()
     {
-        var viewModel = factory.CreateMainWindow();
-        var window = new MainWindow(viewModel);
+        var window = new MainWindow(factory);
         var closed = new CancellationTokenSource();
         window.Closed += (_, _) => closed.Cancel();
-        // Il controllo di git comincia a finestra già visibile, così non ne ritarda la comparsa.
+        // Preferenze e controllo di git cominciano a finestra già visibile, così non ne ritardano la comparsa.
         window.ContentRendered += async (_, _) =>
         {
             try
             {
-                await viewModel.Git.CheckAsync(closed.Token);
+                await window.ViewModel.Home.StartAsync(closed.Token);
             }
             catch (OperationCanceledException) when (closed.IsCancellationRequested)
             {

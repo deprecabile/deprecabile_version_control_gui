@@ -15,7 +15,7 @@ public sealed class UserInterfaceTextTests
     [DataRow("it-IT")]
     [DataRow("ja-JP")]
     public void MainWindowTitle_AnySystemLanguage_IsEnglish(string culture) => WithCulture(culture, () =>
-        Assert.AreEqual("Deprecabile Version Control GUI", factory.CreateMainWindow().Title));
+        Assert.AreEqual("Deprecabile Version Control GUI", factory.CreateMainWindow(new FakeSettingsDialog()).Title));
 
     [TestMethod]
     [Requirement("UI-12")]

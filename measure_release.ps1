@@ -8,7 +8,11 @@ if (!(Test-Path -LiteralPath $archive)) { throw "Pacchetto mancante: $archive. E
 
 function Measure-Start([string]$Path) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
-    $process = [Diagnostics.Process]::Start([Diagnostics.ProcessStartInfo]::new($Path))
+    $start = [Diagnostics.ProcessStartInfo]::new($Path)
+    $start.UseShellExecute = $false
+    # La misura non deve creare preferenze nel profilo di chi la esegue.
+    $start.EnvironmentVariables['APPDATA'] = $isolatedProfile
+    $process = [Diagnostics.Process]::Start($start)
     try {
         # La finestra è utilizzabile quando è visibile e il suo thread ha smaltito i messaggi di avvio.
         while ($process.MainWindowHandle -eq [IntPtr]::Zero) {
@@ -35,10 +39,13 @@ function Measure-Start([string]$Path) {
 function Get-Median([double[]]$Values) { ($Values | Sort-Object)[[Math]::Floor($Values.Count / 2)] }
 
 $folder = Join-Path ([IO.Path]::GetTempPath()) ('gitgui misura ' + [guid]::NewGuid().ToString('N'))
+$isolatedProfile = Join-Path $folder 'profile'
 try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [IO.Compression.ZipFile]::ExtractToDirectory($archive, $folder)
-    $executable = Join-Path $folder 'Deprecabile.GitGui.exe'
+    $package = Join-Path $folder 'package'
+    [IO.Compression.ZipFile]::ExtractToDirectory($archive, $package)
+    [IO.Directory]::CreateDirectory($isolatedProfile) | Out-Null
+    $executable = Join-Path $package 'Deprecabile.GitGui.exe'
     [void](Measure-Start $executable)
     $samples = @(1..5 | ForEach-Object { Measure-Start $executable })
 } finally {
