@@ -1,0 +1,40 @@
+name: Controlli completi
+description: Compila tutto, esegue Tests senza git e poi GitTests con il git del runner.
+
+inputs:
+  report-name:
+    description: Nome dell'artefatto con i rapporti di test.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/prepare
+
+    - name: Compilazione e Tests, senza git nel PATH
+      shell: pwsh
+      run: |
+        # La modifica vale solo per questo passo: GitTests ritrova il PATH originale.
+        $env:PATH = ($env:PATH.Split(';') | Where-Object {
+          $_ -and !(Get-ChildItem -Path (Join-Path $_ 'git.*') -Include git.exe, git.cmd, git.bat, git.com -ErrorAction Ignore)
+        }) -join ';'
+        if (Get-Command git -CommandType Application -ErrorAction Ignore) { throw 'git è ancora nel PATH.' }
+        .\build_release.ps1 --testOnly
+
+    - name: GitTests
+      shell: pwsh
+      run: .\build_release.ps1 --gitTestOnly
+
+    - name: Conserva i rapporti di test
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.report-name }}
+        path: artifacts/test-results/*.trx
+        if-no-files-found: error
+        overwrite: true
+
+    - name: Verifica checkout pulito
+      if: ${{ !cancelled() }}
+      shell: pwsh
+      run: .\check_checkout.ps1

@@ -1,0 +1,50 @@
+name: Controlli con la versione minima di git
+description: Ripete GitTests con Git for Windows 2.40, la versione minima promessa.
+
+inputs:
+  report-name:
+    description: Nome dell'artefatto con i rapporti di test.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/prepare
+
+    - name: Installa Git for Windows 2.40 portabile
+      shell: pwsh
+      env:
+        ARCHIVE_URL: https://github.com/git-for-windows/git/releases/download/v2.40.0.windows.1/PortableGit-2.40.0-64-bit.7z.exe
+        ARCHIVE_SHA256: 9031c171fccbf30113b8a9b93b9580b4aca8502dcf2b22c5cd3205212e895b13
+      run: |
+        $archive = Join-Path $env:RUNNER_TEMP 'PortableGit-2.40.0.7z.exe'
+        $folder = Join-Path $env:RUNNER_TEMP 'PortableGit-2.40.0'
+        Invoke-WebRequest -Uri $env:ARCHIVE_URL -OutFile $archive -MaximumRetryCount 3 -RetryIntervalSec 5
+        $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+        if ($hash -ne $env:ARCHIVE_SHA256) { throw "SHA-256 inatteso per Git 2.40: $hash" }
+        # Si estrae con 7-Zip, senza eseguire il programma scaricato.
+        7z x $archive "-o$folder" -y | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Estrazione di Git 2.40 non riuscita (codice $LASTEXITCODE)." }
+
+    - name: GitTests con Git 2.40
+      shell: pwsh
+      run: |
+        $env:PATH = "$(Join-Path $env:RUNNER_TEMP 'PortableGit-2.40.0\cmd');$env:PATH"
+        .\build_release.ps1 --gitTestOnly
+        # Fa fede la versione riportata dalla suite, non quella che il workflow crede di aver installato.
+        $report = Get-Content -Raw artifacts/test-results/GitTests.trx
+        if ($report -notmatch 'git version 2\.40\.') { throw 'GitTests non ha usato Git 2.40.' }
+
+    - name: Conserva i rapporti di test
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.report-name }}
+        path: artifacts/test-results/*.trx
+        if-no-files-found: error
+        overwrite: true
+
+    - name: Verifica checkout pulito
+      if: ${{ !cancelled() }}
+      shell: pwsh
+      run: .\check_checkout.ps1
