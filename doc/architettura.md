@@ -262,3 +262,27 @@ Il comportamento è definito in [to_be/06_conflitti.md](./to_be/06_conflitti.md)
 - La pipeline ordinaria compila ed esegue `Tests`, senza `git`, e `GitTests`, con `git` reale e remoti locali. Un controllo distinto ripete `GitTests` con la versione minima di `git`. Entrambi sono obbligatori per integrare una PR. La pipeline ignora i branch `test/**`, riservati ai test sul remoto (vedi [metodologia_tdd.md](./metodologia_tdd.md)).
 - La pipeline di release ripete gli stessi controlli sul commit del tag; il pacchetto si pubblica solo se passano tutti.
 - I test sul remoto non fanno parte di nessuna pipeline: si lanciano a mano.
+
+### 9.1 Controlli su GitHub
+
+I workflow sono in `.github/workflows/`, i passi comuni in `.github/actions/`. Ogni controllo esegue `build_release.ps1`, quindi si riproduce in locale con lo stesso comando.
+
+| Evento | Controlli |
+|---|---|
+| PR verso `main` | `pr-checks` e `git-min-version`, entrambi obbligatori |
+| Push su un branch, tranne `test/**` | `push-checks` e `push-git-min-version`, informativi |
+| Creazione di un tag `X.Y.Z` | `release-checks` e `release-git-min-version`, poi il pacchetto |
+
+- `pr-checks` compila anche `RemoteTests`, esegue `Tests` senza `git` nel `PATH` e poi `GitTests` con il `git` del runner. `git-min-version` ripete `GitTests` con Git for Windows 2.40, scaricato e verificato con lo SHA-256 fissato.
+- Una PR che parte da un branch `test/**` fallisce in entrambi i controlli prima di eseguire codice del progetto.
+- I rapporti TRX sono allegati all'esecuzione, anche quando un test fallisce.
+
+`main` è protetto dal ruleset `protect-main`, senza eccezioni per nessuno: si modifica solo tramite PR, con il branch aggiornato e con `pr-checks` e `git-min-version` riusciti, accettati solo se prodotti da GitHub Actions. Push diretti, force push ed eliminazione sono rifiutati. I nomi dei due controlli fanno parte della protezione: rinominarli nel workflow senza aggiornare il ruleset blocca ogni PR.
+
+### 9.2 Pubblicare una release
+
+1. Verificare che la revisione sia integrata in `main` con i controlli verdi.
+2. Quando `RemoteTests` contiene scenari, eseguirla a mano su quella revisione, come indicato in [metodologia_tdd.md](./metodologia_tdd.md) §3.3, e annotarne l'esito. Nessuna pipeline lo fa al posto di chi pubblica.
+3. Creare e inviare il tag, senza prefisso: `git tag 1.2.3 <commit>`, poi `git push origin 1.2.3`.
+4. Il workflow ripete i due controlli sul commit del tag, crea il pacchetto e lo allega a una release in bozza, dopo aver verificato SHA-256 e versione. Una nuova esecuzione aggiorna solo la bozza dello stesso tag. Un tag spostato, fuori dallo storico di `main` o con una release già pubblicata viene rifiutato.
+5. Controllare la bozza su GitHub e pubblicarla a mano.
