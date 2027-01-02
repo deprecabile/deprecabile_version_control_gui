@@ -8,6 +8,8 @@ internal sealed class FakeSettingsStore(string? content = null) : ISettingsStore
 {
     public const string CopyPath = @"C:\profile\settings.unreadable.json";
 
+    private int pendingWrites;
+
     public string Location => @"C:\profile\settings.json";
 
     /// <summary>Contenuto del file, <c>null</c> se non esiste.</summary>
@@ -23,7 +25,7 @@ internal sealed class FakeSettingsStore(string? content = null) : ISettingsStore
 
     public int? WriteError { get; set; }
 
-    public int? SetAsideError { get; set; }
+    public int? CopyError { get; set; }
 
     /// <summary>Contenuto che un altro processo scrive un attimo prima della creazione.</summary>
     public string? CreatedByAnotherProcess { get; set; }
@@ -48,17 +50,19 @@ internal sealed class FakeSettingsStore(string? content = null) : ISettingsStore
 
     public Task<IStoreWriteOutcome> ReplaceAsync(ReadOnlyMemory<byte> content, CancellationToken cancellation) => WriteAsync(content);
 
-    public Task<IStoreSetAsideOutcome> SetAsideAsync(CancellationToken cancellation)
+    public Task<IStoreCopyOutcome> KeepCopyAsync(CancellationToken cancellation)
     {
-        if (SetAsideError is { } code) return Task.FromResult<IStoreSetAsideOutcome>(new StoreFailed(code));
-        if (Content is null) return Task.FromResult<IStoreSetAsideOutcome>(new SettingsMissing());
-        (Copy, Content) = (Content, null);
-        return Task.FromResult<IStoreSetAsideOutcome>(new StoreSetAside(CopyPath));
+        if (CopyError is { } code) return Task.FromResult<IStoreCopyOutcome>(new StoreFailed(code));
+        if (Content is null) return Task.FromResult<IStoreCopyOutcome>(new SettingsMissing());
+        Copy = Content;
+        return Task.FromResult<IStoreCopyOutcome>(new StoreCopied(CopyPath));
     }
 
     private async Task<IStoreWriteOutcome> WriteAsync(ReadOnlyMemory<byte> content)
     {
+        if (++pendingWrites > 1) throw new InvalidOperationException("Two writes at the same time.");
         if (WriteGate is not null) await WriteGate.Task;
+        pendingWrites--;
         if (WriteError is { } code) return new StoreFailed(code);
         Writes++;
         Content = Encoding.UTF8.GetString(content.Span);

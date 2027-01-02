@@ -101,6 +101,7 @@ public sealed class SettingsDocumentTests
     [DataRow("null")]
     [DataRow("{} {}")]
     [DataRow("not json")]
+    [DataRow("""{"\ud800aaaaaaaaaaaaaaaaaaaaaaaa": 1}""", DisplayName = "Key that is not text")]
     [DataRow("""{"initialFolder": "C:\dev"}""", DisplayName = "Backslash that is not doubled")]
     public void Read_NotAnObject_IsUnreadable(string text) => Assert.IsNull(Read(text));
 

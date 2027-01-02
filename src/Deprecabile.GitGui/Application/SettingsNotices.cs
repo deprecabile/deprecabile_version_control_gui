@@ -9,7 +9,8 @@ internal sealed record SettingReplaced(string Key, string DefaultText) : ISettin
 /// <summary>Il contenuto non si può interpretare. L'originale è conservato nella copia.</summary>
 internal sealed record SettingsUnreadable(string CopyPath) : ISettingsNotice;
 
-/// <summary>Il file esiste ma non si può aprire, oppure non si può mettere da parte: è rimasto com'era.</summary>
+/// <summary>Il file esiste ma non si può leggere, oppure non se ne può fare una copia: è rimasto com'era.</summary>
 internal sealed record SettingsUntouched(int ErrorCode) : ISettingsNotice;
 
-internal sealed record SettingsNotCreated(int ErrorCode) : ISettingsNotice;
+/// <summary>Il file con i valori predefiniti non si può scrivere.</summary>
+internal sealed record SettingsNotWritten(int ErrorCode) : ISettingsNotice;

@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -33,31 +32,26 @@ internal static class SettingsDocument
     /// <summary>Restituisce <c>null</c> se il contenuto non è un oggetto JSON.</summary>
     public static SettingsReading? Read(ReadOnlyMemory<byte> content)
     {
-        if (!TryParse(content, out var document)) return null;
-        using (document)
+        if (ParseObject(content) is not { } values) return null;
+
+        var defaults = UserSettings.Default;
+        List<SettingReplaced> replaced = [];
+        var settings = new UserSettings(
+            Value(InitialFolder, ReadFolder, defaults.InitialFolder, $"\"{UserSettings.FormatFolder(defaults.InitialFolder)}\""),
+            Integer(RecentRepositories, UserSettings.RecentRepositoriesRange, defaults.RecentRepositories),
+            Integer(LargeFileThreshold, UserSettings.LargeFileThresholdRange, defaults.LargeFileThresholdMB),
+            Value(WordWrap, ReadBoolean, (bool?)defaults.WordWrap, defaults.WordWrap ? "true" : "false")!.Value);
+        return new SettingsReading(settings, replaced);
+
+        int Integer(string key, IntegerRange range, int defaultValue) =>
+            Value(key, element => ReadInteger(element, range), (int?)defaultValue, $"{defaultValue}")!.Value;
+
+        T Value<T>(string key, Func<JsonElement, T?> read, T defaultValue, string defaultText)
         {
-            var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object) return null;
-
-            var defaults = UserSettings.Default;
-            List<SettingReplaced> replaced = [];
-            var settings = new UserSettings(
-                Value(InitialFolder, ReadFolder, defaults.InitialFolder, $"\"{UserSettings.FormatFolder(defaults.InitialFolder)}\""),
-                Integer(RecentRepositories, UserSettings.RecentRepositoriesRange, defaults.RecentRepositories),
-                Integer(LargeFileThreshold, UserSettings.LargeFileThresholdRange, defaults.LargeFileThresholdMB),
-                Value(WordWrap, ReadBoolean, (bool?)defaults.WordWrap, defaults.WordWrap ? "true" : "false")!.Value);
-            return new SettingsReading(settings, replaced);
-
-            int Integer(string key, IntegerRange range, int defaultValue) =>
-                Value(key, element => ReadInteger(element, range), (int?)defaultValue, $"{defaultValue}")!.Value;
-
-            T Value<T>(string key, Func<JsonElement, T?> read, T defaultValue, string defaultText)
-            {
-                if (!root.TryGetProperty(key, out var element)) return defaultValue;
-                if (read(element) is { } value) return value;
-                replaced.Add(new SettingReplaced(key, defaultText));
-                return defaultValue;
-            }
+            if (!values.TryGetValue(key, out var element)) return defaultValue;
+            if (read(element) is { } value) return value;
+            replaced.Add(new SettingReplaced(key, defaultText));
+            return defaultValue;
         }
     }
 
@@ -78,18 +72,22 @@ internal static class SettingsDocument
         return stream.ToArray();
     }
 
-    private static bool TryParse(ReadOnlyMemory<byte> content, [NotNullWhen(true)] out JsonDocument? document)
+    private static Dictionary<string, JsonElement>? ParseObject(ReadOnlyMemory<byte> content)
     {
         try
         {
             // Alcuni editor di Windows aggiungono un BOM, che il parser JSON non accetta.
-            document = JsonDocument.Parse(StrictUtf8.GetString(content.Span).TrimStart('\uFEFF'), ReadOptions);
-            return true;
+            using var document = JsonDocument.Parse(StrictUtf8.GetString(content.Span).TrimStart('\uFEFF'), ReadOptions);
+            if (document.RootElement.ValueKind != JsonValueKind.Object) return null;
+
+            var values = new Dictionary<string, JsonElement>();
+            foreach (var property in document.RootElement.EnumerateObject()) values[property.Name] = property.Value.Clone();
+            return values;
         }
-        catch (Exception error) when (error is JsonException or DecoderFallbackException)
+        // InvalidOperationException indica un nome come "\ud800": è JSON valido ma non è testo.
+        catch (Exception error) when (error is JsonException or DecoderFallbackException or InvalidOperationException)
         {
-            document = null;
-            return false;
+            return null;
         }
     }
 
@@ -102,7 +100,7 @@ internal static class SettingsDocument
         }
         catch (InvalidOperationException)
         {
-            // Una sequenza come \ud800 è JSON valido ma non è testo.
+            // Come per i nomi: una sequenza come \ud800 non è testo.
             return null;
         }
     }

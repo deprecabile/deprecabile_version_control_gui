@@ -17,15 +17,15 @@ internal interface ISettingsStore
     /// <summary>Sostituisce il file per intero: un'interruzione lascia intatto quello precedente.</summary>
     Task<IStoreWriteOutcome> ReplaceAsync(ReadOnlyMemory<byte> content, CancellationToken cancellation);
 
-    /// <summary>Rinomina il file in una copia da conservare.</summary>
-    Task<IStoreSetAsideOutcome> SetAsideAsync(CancellationToken cancellation);
+    /// <summary>Copia il file accanto all'originale, che resta al suo posto.</summary>
+    Task<IStoreCopyOutcome> KeepCopyAsync(CancellationToken cancellation);
 }
 
 internal interface IStoredSettings;
 
 internal sealed record SettingsFound(ReadOnlyMemory<byte> Content) : IStoredSettings;
 
-internal sealed record SettingsMissing : IStoredSettings, IStoreSetAsideOutcome;
+internal sealed record SettingsMissing : IStoredSettings, IStoreCopyOutcome;
 
 internal interface IStoreWriteOutcome;
 
@@ -34,8 +34,8 @@ internal sealed record StoreWritten : IStoreWriteOutcome;
 /// <summary>Un altro processo ha creato il file per primo.</summary>
 internal sealed record StoreOccupied : IStoreWriteOutcome;
 
-internal interface IStoreSetAsideOutcome;
+internal interface IStoreCopyOutcome;
 
-internal sealed record StoreSetAside(string CopyPath) : IStoreSetAsideOutcome;
+internal sealed record StoreCopied(string CopyPath) : IStoreCopyOutcome;
 
-internal sealed record StoreFailed(int ErrorCode) : IStoredSettings, IStoreWriteOutcome, IStoreSetAsideOutcome;
+internal sealed record StoreFailed(int ErrorCode) : IStoredSettings, IStoreWriteOutcome, IStoreCopyOutcome;

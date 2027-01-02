@@ -6,6 +6,12 @@ namespace Deprecabile.GitGui.Infrastructure;
 /// <summary><c>settings.json</c> nella cartella indicata, creata quando serve.</summary>
 internal sealed class SettingsFile(string directory, TimeProvider clock) : ISettingsStore
 {
+    private const int AccessDenied = 5;
+    private const int SharingViolation = 32;
+    private const int LockViolation = 33;
+    private const int MoveAttempts = 10;
+    private static readonly TimeSpan MoveRetryDelay = TimeSpan.FromMilliseconds(50);
+
     public string Location { get; } = Path.Combine(directory, "settings.json");
 
     // Aprire, rinominare ed eliminare un file sono operazioni sincrone: non si fanno mai sul thread di chi chiama.
@@ -13,7 +19,7 @@ internal sealed class SettingsFile(string directory, TimeProvider clock) : ISett
     {
         try
         {
-            // La condivisione completa permette a un altro processo di salvare durante la lettura.
+            // La condivisione completa evita di intralciare un'altra istanza che scrive.
             await using var file = new FileStream(Location, FileMode.Open, FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete, bufferSize: 4096, FileOptions.Asynchronous);
             using var content = new MemoryStream();
@@ -58,17 +64,19 @@ internal sealed class SettingsFile(string directory, TimeProvider clock) : ISett
             }
         }, cancellation);
 
-    public Task<IStoreSetAsideOutcome> SetAsideAsync(CancellationToken cancellation) => Task.Run<IStoreSetAsideOutcome>(() =>
+    public Task<IStoreCopyOutcome> KeepCopyAsync(CancellationToken cancellation) => Task.Run<IStoreCopyOutcome>(() =>
     {
         var name = "settings.unreadable-" + clock.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         for (var attempt = 1; ; attempt++)
         {
             cancellation.ThrowIfCancellationRequested();
             var copy = Path.Combine(directory, attempt == 1 ? $"{name}.json" : $"{name}-{attempt}.json");
+            // Il nome può appartenere a una copia dello stesso secondo: si passa al successivo.
+            if (Path.Exists(copy)) continue;
             try
             {
-                File.Move(Location, copy);
-                return new StoreSetAside(copy);
+                File.Copy(Location, copy);
+                return new StoreCopied(copy);
             }
             catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
             {
@@ -76,8 +84,7 @@ internal sealed class SettingsFile(string directory, TimeProvider clock) : ISett
             }
             catch (Exception error) when (IsFileError(error))
             {
-                // Il nome può appartenere a una copia dello stesso secondo: si passa al successivo.
-                if (!Path.Exists(copy)) return Failure(error);
+                return Failure(error);
             }
         }
     }, cancellation);
@@ -97,14 +104,34 @@ internal sealed class SettingsFile(string directory, TimeProvider clock) : ISett
                 file.Flush(flushToDisk: true);
             }
 
-            cancellation.ThrowIfCancellationRequested();
-            File.Move(temporary, Location, overwrite);
+            await MoveAsync(temporary, overwrite, cancellation);
         }
         finally
         {
             File.Delete(temporary);
         }
     }
+
+    // Windows non sostituisce un file che un'altra istanza o un antivirus tengono aperto anche solo per un istante.
+    private async Task MoveAsync(string temporary, bool overwrite, CancellationToken cancellation)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            try
+            {
+                File.Move(temporary, Location, overwrite);
+                return;
+            }
+            catch (Exception error) when (overwrite && attempt < MoveAttempts && IsInUse(error))
+            {
+                await Task.Delay(MoveRetryDelay, clock, cancellation);
+            }
+        }
+    }
+
+    private static bool IsInUse(Exception error) =>
+        IsFileError(error) && Failure(error).ErrorCode is (AccessDenied or SharingViolation or LockViolation);
 
     private static bool IsFileError(Exception error) => error is IOException or UnauthorizedAccessException;
 
