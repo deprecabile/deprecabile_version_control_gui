@@ -1,8 +1,8 @@
 # Roadmap di Deprecabile Version Control GUI
 
-**Stato attuale — WIP · 0/44 tappe obbligatorie completate · tappa 45 facoltativa da valutare.**
+**Stato attuale — WIP · 1/44 tappe obbligatorie completate · tappa 45 facoltativa da valutare.**
 
-**Prossima tappa — [01 · Progetto WPF vuoto e release portabile](./01_empty_project.md).**
+**Prossima tappa — [02 · Controlli obbligatori e pacchetto con GitHub Actions](./02_ci_cd.md).**
 
 Questo indice è il punto di partenza di ogni sessione. La presenza di una scheda descrive lavoro pianificato. È lo stato della sua riga a indicare se la funzionalità è disponibile.
 
@@ -21,8 +21,8 @@ Merge e Pull arrivano subito dopo il push e la risoluzione dei conflitti, perch�
 
 | N. | Stato | Funzionalità | Requisiti di chiusura | PR o evidenza |
 |---|---|---|---|---|
-| 01 | Da fare | [Progetto WPF vuoto e release portabile](./01_empty_project.md) | UI 05, 12, 18 | — |
-| 02 | Da fare | [Controlli obbligatori e pacchetto con GitHub Actions](./02_ci_cd.md) | Tecnica | — |
+| 01 | Fatta | [Progetto WPF vuoto e release portabile](./01_empty_project.md) | UI 05, 12, 18 | [PR #1](https://github.com/deprecabile/deprecabile_version_control_gui/pull/1) |
+| 02 | In corso | [Controlli obbligatori e pacchetto con GitHub Actions](./02_ci_cd.md) | Tecnica | [PR #1](https://github.com/deprecabile/deprecabile_version_control_gui/pull/1). Manca la prova della sequenza di release |
 | 03 | Da fare | [Controllo di Git all’avvio](./03_git_startup.md) | UI 01–02 | — |
 | 04 | Da fare | [Schermata iniziale e preferenze](./04_settings.md) | HOME 01 · UI 10–11, 13–15, 22 | — |
 | 05 | Da fare | [Apertura e finestre indipendenti](./05_open_repository.md) | HOME 06–08, 17, 19 · UI 04 · BR 01 | — |
